@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { triggerHaptic } from '@/lib/haptics';
 
 interface SegmentedListProps {
   title?: string;
@@ -50,13 +53,19 @@ export function SegmentedRow({
   className = '',
 }: SegmentedRowProps) {
   const Tag = onClick ? 'button' : 'div';
+  const handleClick = onClick
+    ? () => {
+        onClick();
+        triggerHaptic('selection');
+      }
+    : undefined;
   return (
     <Tag
       type={onClick ? 'button' : undefined}
-      onClick={onClick}
+      onClick={handleClick}
       data-selected={selected ? 'true' : 'false'}
       className={`yoin-seg-row flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left ${
-        onClick ? 'cursor-pointer hover:brightness-105' : ''
+        onClick ? 'cursor-pointer hover:brightness-105 active:scale-[0.985]' : ''
       } ${className}`}
     >
       {leading ? (

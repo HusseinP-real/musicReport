@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { YoinMotion } from '@/design/motion';
+import { triggerHaptic } from '@/lib/haptics';
 
 export interface ChipOption<T extends string> {
   value: T;
@@ -42,7 +43,10 @@ export function ExpressiveChipRow<T extends string>({
             type="button"
             whileTap={{ scale: 0.95 }}
             transition={YoinMotion.expressiveFastSpatial}
-            onClick={() => onChange(opt.value)}
+            onClick={() => {
+              triggerHaptic('selection');
+              onChange(opt.value);
+            }}
             aria-pressed={active}
             className="inline-flex h-[44px] shrink-0 cursor-pointer items-center gap-2 px-4 text-[14px] font-medium transition-colors"
             style={{

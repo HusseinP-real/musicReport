@@ -25,6 +25,7 @@ import { YoinMotion } from '@/design/motion';
 import { cardPaletteForKey, getServiceTone } from '@/design/palette';
 import { pickShapeForKey } from '@/design/shapes';
 import { formatMonthLabel, getPersonaCopy, getServiceLabel } from '@/lib/i18n/dictionaries';
+import { triggerHaptic } from '@/lib/haptics';
 import { DEMO_REPLAY_SUMMARY } from '@/lib/music/demoData';
 import type { MusicSource, TimeRangeFilter } from '@/lib/music/types';
 
@@ -101,7 +102,7 @@ export default function OverviewPage() {
   }, [filter.range, report.dateSpan, t.overview.noRecordsSpan, t.overview.yearEnd2026RangeBadge]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Editorial Hero Header */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
@@ -122,22 +123,9 @@ export default function OverviewPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {!appleMusicSnapshot ? (
-            <Link
-              href="/import#apple-music"
-              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
-              style={{
-                background: 'var(--surfaceContainerHigh)',
-                color: 'var(--onSurface)',
-              }}
-            >
-              <MusicNote size={17} />
-              <span>{t.appleMusic.connectQuickCta}</span>
-            </Link>
-          ) : null}
-
           <Link
             href="/import"
+            onClick={() => triggerHaptic('medium')}
             className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-[14px] font-semibold transition-transform active:scale-[0.97]"
             style={{
               background: 'var(--primary)',
@@ -157,12 +145,14 @@ export default function OverviewPage() {
           options={rangeOptions}
           value={filter.range}
           onChange={setTimeRange}
+          className="-mx-4 px-4 sm:mx-0 sm:px-0"
         />
         <ExpressiveChipRow
           ariaLabel={t.overview.sourceAria}
           options={sourceOptions}
           value={filter.source}
           onChange={setSourceFilter}
+          className="-mx-4 px-4 sm:mx-0 sm:px-0"
         />
       </section>
 
@@ -237,6 +227,7 @@ export default function OverviewPage() {
           whileTap={{ scale: 0.985 }}
           onClick={() => {
             if (!topArtist) return;
+            triggerHaptic('medium');
             focusDynamicEntity(customFocusLabel === topArtist.name ? null : topArtist.name);
           }}
           className="yoin-card-wash group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] p-5 text-left md:col-span-3"
@@ -247,7 +238,7 @@ export default function OverviewPage() {
               <span className="text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
                 {t.overview.topArtistLabel}
               </span>
-              <h2 className="font-rond mt-1 line-clamp-2 text-[22px] font-semibold leading-snug">
+              <h2 className="font-rond mt-1 line-clamp-2 text-[20px] font-semibold leading-snug sm:text-[22px]">
                 {topArtist ? topArtist.name : t.overview.noArtistFallback}
               </h2>
             </div>
@@ -267,7 +258,7 @@ export default function OverviewPage() {
             <div>
               <div className="tabular-nums text-[14px] font-semibold" style={{ color: topArtistPalette.acc }}>
                 {topArtist
-                  ? `${topArtist.totalMinutes} ${t.overview.minutesUnit} · ${topArtist.playCount} ${t.overview.playsUnit}`
+                  ? `${topArtist.totalMinutes.toLocaleString()} ${t.overview.minutesUnit} · ${topArtist.playCount.toLocaleString()} ${t.overview.playsUnit}`
                   : '—'}
               </div>
               <div className="mt-0.5 flex items-center gap-1 text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
@@ -303,7 +294,7 @@ export default function OverviewPage() {
               <span className="text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
                 {t.overview.personaLabel}
               </span>
-              <h2 className="font-rond mt-1 text-[22px] font-semibold">{personaCopy.title}</h2>
+              <h2 className="font-rond mt-1 text-[20px] font-semibold sm:text-[22px]">{personaCopy.title}</h2>
             </div>
             <MaterialShape
               shape={report.persona.badgeShape}
@@ -412,7 +403,10 @@ export default function OverviewPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => focusDynamicEntity(focused ? null : item.name, item.bgColor ?? undefined)}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    focusDynamicEntity(focused ? null : item.name, item.bgColor ?? undefined);
+                  }}
                   className="w-[116px] shrink-0 cursor-pointer text-left transition-transform active:scale-[0.97]"
                 >
                   <div
@@ -450,7 +444,7 @@ export default function OverviewPage() {
               <h3 className="font-rond text-[18px] font-semibold">{t.overview.monthlyTrendTitle}</h3>
               <p className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
                 {activeMonth
-                  ? `${activeMonth.monthKey} · ${activeMonth.totalMinutes} ${t.overview.minutesUnit} · ${activeMonth.playCount} ${t.overview.playsUnit} · ${activeMonth.uniqueArtists} ${t.overview.artistsUnit}`
+                  ? `${activeMonth.monthKey} · ${activeMonth.totalMinutes.toLocaleString()} ${t.overview.minutesUnit} · ${activeMonth.playCount.toLocaleString()} ${t.overview.playsUnit} · ${activeMonth.uniqueArtists} ${t.overview.artistsUnit}`
                   : t.overview.noMonthlyData}
               </p>
             </div>
@@ -463,8 +457,11 @@ export default function OverviewPage() {
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setTrendMetric(m)}
-                  className="cursor-pointer rounded-full px-3 py-1 transition-colors"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setTrendMetric(m);
+                  }}
+                  className="cursor-pointer rounded-full px-3 py-1 transition-all active:scale-95"
                   style={{
                     background: trendMetric === m ? 'var(--primary)' : 'transparent',
                     color: trendMetric === m ? 'var(--onPrimary)' : 'var(--onSurfaceVariant)',
@@ -477,10 +474,10 @@ export default function OverviewPage() {
           </div>
 
           {report.monthlyTrend.length > 0 ? (
-            <div className="flex h-48 items-end gap-2 pt-4">
+            <div className="flex h-48 items-end gap-1 pt-4 sm:gap-2">
               {report.monthlyTrend.map((m, idx) => {
                 const value = trendMetric === 'minutes' ? m.totalMinutes : m.playCount;
-                const heightPct = Math.max(8, Math.round((value / maxMonthlyVal) * 100));
+                const heightPct = value === 0 ? 5 : Math.max(8, Math.round((value / maxMonthlyVal) * 100));
                 const isActive =
                   hoveredMonthIdx !== null
                     ? hoveredMonthIdx === idx
@@ -491,8 +488,11 @@ export default function OverviewPage() {
                     type="button"
                     onMouseEnter={() => setHoveredMonthIdx(idx)}
                     onFocus={() => setHoveredMonthIdx(idx)}
-                    onClick={() => setHoveredMonthIdx(idx)}
-                    className="group flex h-full flex-1 cursor-pointer flex-col items-center justify-end gap-2"
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setHoveredMonthIdx(idx);
+                    }}
+                    className="group flex h-full flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 sm:gap-2"
                   >
                     <motion.div
                       initial={{ scaleY: 0 }}
@@ -501,12 +501,17 @@ export default function OverviewPage() {
                       className="w-full max-w-[30px] origin-bottom rounded-full transition-colors"
                       style={{
                         height: `${heightPct}%`,
-                        background: isActive ? 'var(--primary)' : 'var(--primaryContainer)',
-                        opacity: isActive ? 1 : 0.45,
+                        background:
+                          value === 0 && !isActive
+                            ? 'var(--surfaceContainerHighest)'
+                            : isActive
+                              ? 'var(--primary)'
+                              : 'var(--primaryContainer)',
+                        opacity: value === 0 && !isActive ? 0.85 : isActive ? 1 : 0.45,
                       }}
                     />
                     <span
-                      className="tabular-nums text-[11px]"
+                      className="tabular-nums text-[9px] sm:text-[11px]"
                       style={{
                         color: isActive ? 'var(--onSurface)' : 'var(--onSurfaceVariant)',
                         fontWeight: isActive ? 600 : 400,
@@ -535,7 +540,7 @@ export default function OverviewPage() {
               <h3 className="font-rond text-[18px] font-semibold">{t.overview.rhythmTitle}</h3>
               <p className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
                 {activeHourBucket
-                  ? `${activeHourBucket.label} · ${activeHourBucket.totalMinutes} ${t.overview.minutesUnit} · ${activeHourBucket.playCount} ${t.overview.playsUnit}`
+                  ? `${activeHourBucket.label} · ${activeHourBucket.totalMinutes.toLocaleString()} ${t.overview.minutesUnit} · ${activeHourBucket.playCount.toLocaleString()} ${t.overview.playsUnit}`
                   : `${t.overview.peakLabel} ${report.highlights.peakHourLabel}`}
               </p>
             </div>
@@ -550,7 +555,7 @@ export default function OverviewPage() {
             </span>
           </div>
 
-          <div className="flex h-40 items-end gap-1 pt-2">
+          <div className="flex h-40 items-end gap-[2px] pt-2 sm:gap-1">
             {report.hourlyDistribution.map((bucket) => {
               const pct = Math.max(6, Math.round((bucket.totalMinutes / maxHourlyMins) * 100));
               const isPeak = bucket.hour === report.highlights.peakHour;
@@ -562,7 +567,10 @@ export default function OverviewPage() {
                   type="button"
                   onMouseEnter={() => setHoveredHour(bucket.hour)}
                   onFocus={() => setHoveredHour(bucket.hour)}
-                  onClick={() => setHoveredHour(bucket.hour)}
+                  onClick={() => {
+                    triggerHaptic('selection');
+                    setHoveredHour(bucket.hour);
+                  }}
                   aria-label={`${bucket.label} ${bucket.totalMinutes} ${t.overview.minutesUnit}`}
                   className="flex h-full flex-1 cursor-pointer flex-col items-center justify-end"
                 >
@@ -605,6 +613,7 @@ export default function OverviewPage() {
             <h3 className="font-rond text-[18px] font-semibold">{t.overview.topArtistsHeading}</h3>
             <Link
               href="/rankings?tab=artists"
+              onClick={() => triggerHaptic('light')}
               className="inline-flex items-center gap-1 text-[13px] font-medium"
               style={{ color: 'var(--primary)' }}
             >
@@ -632,7 +641,7 @@ export default function OverviewPage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-semibold">{artist.name}</div>
                     <div className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
-                      {artist.totalMinutes} {t.overview.minutesUnit} · {artist.playCount} {t.overview.playsUnit}
+                      {artist.totalMinutes.toLocaleString()} {t.overview.minutesUnit} · {artist.playCount.toLocaleString()} {t.overview.playsUnit}
                     </div>
                   </div>
                   <span className="tabular-nums text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
@@ -653,6 +662,7 @@ export default function OverviewPage() {
             <h3 className="font-rond text-[18px] font-semibold">{t.overview.topTracksHeading}</h3>
             <Link
               href="/rankings?tab=tracks"
+              onClick={() => triggerHaptic('light')}
               className="inline-flex items-center gap-1 text-[13px] font-medium"
               style={{ color: 'var(--primary)' }}
             >
@@ -684,9 +694,9 @@ export default function OverviewPage() {
                 </div>
                 <div className="tabular-nums text-right text-[12px]">
                   <div className="font-semibold">
-                    {track.playCount} {t.overview.playsUnit}
+                    {track.playCount.toLocaleString()} {t.overview.playsUnit}
                   </div>
-                  <div style={{ color: 'var(--onSurfaceVariant)' }}>{track.totalMinutes}m</div>
+                  <div style={{ color: 'var(--onSurfaceVariant)' }}>{track.totalMinutes.toLocaleString()}m</div>
                 </div>
               </div>
             ))}
@@ -712,7 +722,7 @@ export default function OverviewPage() {
                     <div className="flex items-center justify-between text-[13px]">
                       <span className="font-medium">{getServiceLabel(item.source, locale)}</span>
                       <span className="tabular-nums" style={{ color: 'var(--onSurfaceVariant)' }}>
-                        {item.sharePercent}% · {item.totalMinutes}m
+                        {item.sharePercent}% · {item.totalMinutes.toLocaleString()}m
                       </span>
                     </div>
                     <div
@@ -787,13 +797,21 @@ export default function OverviewPage() {
 
             {/* Remember Last Year? (2026 vs 2025 Comparison) */}
             <div
-              className="rounded-[24px] p-5 lg:col-span-8"
+              className="flex flex-col rounded-[24px] p-5 lg:col-span-8"
               style={{ background: 'var(--surfaceContainerLow)' }}
             >
-              <h3 className="font-rond mb-3 text-[18px] font-semibold">
-                {t.overview.replay2026.comparisonTitle}
-              </h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="font-rond text-[16px] font-semibold sm:hidden">
+                  {t.overview.replay2026.comparisonTitleShort}
+                </h3>
+                <h3 className="font-rond hidden text-[18px] font-semibold sm:block">
+                  {t.overview.replay2026.comparisonTitle}
+                </h3>
+                <span className="text-[11px] font-medium sm:hidden" style={{ color: 'var(--onSurfaceVariant)' }}>
+                  {t.overview.replay2026.comparisonSwipeHint}
+                </span>
+              </div>
+              <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:flex-1 sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0">
                 {DEMO_REPLAY_SUMMARY.yearComparison.map((item) => {
                   const label =
                     item.kind === 'artist'
@@ -807,7 +825,7 @@ export default function OverviewPage() {
                   return (
                     <div
                       key={item.kind}
-                      className="flex flex-col justify-between gap-3 rounded-[18px] p-4"
+                      className="flex w-[248px] shrink-0 snap-start flex-col justify-between gap-3 rounded-[18px] p-4 sm:w-auto"
                       style={{ background: 'var(--surfaceContainer)' }}
                     >
                       <span className="text-[11px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
@@ -862,14 +880,22 @@ export default function OverviewPage() {
             className="rounded-[24px] p-5"
             style={{ background: 'var(--surfaceContainerLow)' }}
           >
-            <h3 className="font-rond mb-3 text-[18px] font-semibold">
-              {t.overview.replay2026.monthlyChampionsTitle}
-            </h3>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="font-rond text-[16px] font-semibold sm:hidden">
+                {t.overview.replay2026.monthlyChampionsTitleShort}
+              </h3>
+              <h3 className="font-rond hidden text-[18px] font-semibold sm:block">
+                {t.overview.replay2026.monthlyChampionsTitle}
+              </h3>
+              <span className="text-[11px] font-medium sm:hidden" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.replay2026.monthlyChampionsSwipeHint}
+              </span>
+            </div>
+            <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-3 lg:grid-cols-4">
               {DEMO_REPLAY_SUMMARY.monthlyChampions.map((m) => (
                 <div
                   key={m.monthKey}
-                  className="rounded-[16px] p-3.5"
+                  className="w-[236px] shrink-0 snap-start rounded-[16px] p-3.5 sm:w-auto"
                   style={{ background: 'var(--surfaceContainer)' }}
                 >
                   <div className="mb-2 flex items-center justify-between">

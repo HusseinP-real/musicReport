@@ -27,6 +27,7 @@ import {
   fetchServerDeveloperToken,
   unauthorizeAppleMusic,
 } from '@/lib/apple-music/client';
+import { triggerHaptic } from '@/lib/haptics';
 import type { AppleMusicTokenResponse } from '@/lib/apple-music/types';
 
 export function AppleMusicConnectCard() {
@@ -66,6 +67,7 @@ export function AppleMusicConnectCard() {
   const canConnect = effectiveToken.length > 20;
 
   const handleConnectAndSync = async () => {
+    triggerHaptic('medium');
     setFeedback(null);
     setSyncing(true);
     try {
@@ -82,11 +84,13 @@ export function AppleMusicConnectCard() {
       const { snapshot, records } = await authorizeAndSyncAppleMusic(devToken);
       const { addedCount } = applyAppleMusicSync(snapshot, records);
 
+      triggerHaptic('success', { force: true });
       setFeedback({
         kind: 'ok',
         text: `${t.appleMusic.syncedOkPrefix} ${addedCount} ${t.appleMusic.syncedOkMiddle} ${snapshot.heavyRotation.length} ${t.appleMusic.syncedOkSuffix}`,
       });
     } catch (err) {
+      triggerHaptic('error', { force: true });
       setFeedback({
         kind: 'err',
         text: err instanceof Error ? err.message : 'Apple Music connection failed.',
@@ -97,6 +101,7 @@ export function AppleMusicConnectCard() {
   };
 
   const handleDisconnect = async () => {
+    triggerHaptic('heavy');
     await unauthorizeAppleMusic();
     disconnectAppleMusic();
     setFeedback(null);
@@ -177,14 +182,14 @@ export function AppleMusicConnectCard() {
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+        <div className="flex w-full flex-wrap items-center gap-2 self-start sm:w-auto sm:self-center">
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
             transition={YoinMotion.expressiveFastSpatial}
             disabled={syncing || !canConnect}
             onClick={handleConnectAndSync}
-            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             style={{
               background: tone.accent,
               color: tone.onAccent,
@@ -261,12 +266,13 @@ export function AppleMusicConnectCard() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    triggerHaptic('selection');
                     focusDynamicEntity(
                       focused ? null : item.name,
                       item.bgColor ?? undefined
-                    )
-                  }
+                    );
+                  }}
                   className="group flex w-[132px] shrink-0 cursor-pointer flex-col text-left transition-transform active:scale-[0.97]"
                 >
                   <div
@@ -326,7 +332,10 @@ export function AppleMusicConnectCard() {
       <div className="mt-4 flex flex-wrap items-center gap-4 text-[12px]">
         <button
           type="button"
-          onClick={() => setShowSetup((s) => !s)}
+          onClick={() => {
+            triggerHaptic('light');
+            setShowSetup((s) => !s);
+          }}
           className="inline-flex cursor-pointer items-center gap-1 font-medium"
           style={{ color: tone.accent }}
         >
@@ -337,7 +346,10 @@ export function AppleMusicConnectCard() {
 
         <button
           type="button"
-          onClick={() => setShowManual((s) => !s)}
+          onClick={() => {
+            triggerHaptic('light');
+            setShowManual((s) => !s);
+          }}
           className="inline-flex cursor-pointer items-center gap-1 font-medium"
           style={{ color: 'var(--onSurfaceVariant)' }}
         >

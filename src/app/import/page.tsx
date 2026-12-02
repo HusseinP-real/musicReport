@@ -27,6 +27,7 @@ import { YoinMotion } from '@/design/motion';
 import { getServiceTone, type ServiceId } from '@/design/palette';
 import type { MaterialShapeName } from '@/design/shapes';
 import { getServiceLabel, localizeDemoSourceMeta } from '@/lib/i18n/dictionaries';
+import { triggerHaptic } from '@/lib/haptics';
 import { generateSampleExport, parseMusicFile } from '@/lib/music/parsers';
 import type { ParseMusicResult } from '@/lib/music/types';
 
@@ -72,11 +73,13 @@ export default function ImportPage() {
     setStaged(parsed);
     const totalValid = parsed.reduce((acc, p) => acc + p.result.records.length, 0);
     if (totalValid > 0) {
+      triggerHaptic('success', { force: true });
       setStatusMessage({
         kind: 'ok',
         text: `${t.importPage.parsedOkPrefix} ${parsed.length} ${t.importPage.parsedOkMiddle} ${totalValid} ${t.importPage.parsedOkSuffix}`,
       });
     } else {
+      triggerHaptic('error', { force: true });
       setStatusMessage({
         kind: 'err',
         text: t.importPage.parsedEmptyErr,
@@ -87,6 +90,8 @@ export default function ImportPage() {
   const commitStaged = (mode: 'merge' | 'replace') => {
     const valid = staged.filter((s) => s.result.records.length > 0);
     if (valid.length === 0) return;
+
+    triggerHaptic(mode === 'replace' ? 'heavy' : 'success');
 
     valid.forEach((item, idx) => {
       importRecords(
@@ -113,6 +118,7 @@ export default function ImportPage() {
   };
 
   const handleLoadSample = (platform: 'spotify' | 'apple_music' | 'netease') => {
+    triggerHaptic('light');
     const sample = generateSampleExport(platform);
     const result = parseMusicFile(sample.fileName, sample.content);
     setStaged([{ fileName: sample.fileName, result }]);
@@ -123,6 +129,7 @@ export default function ImportPage() {
   };
 
   const handleDownloadSample = (platform: 'spotify' | 'apple_music' | 'netease') => {
+    triggerHaptic('light');
     const sample = generateSampleExport(platform);
     const blob = new Blob([sample.content], { type: sample.mimeType });
     const url = URL.createObjectURL(blob);
@@ -134,7 +141,7 @@ export default function ImportPage() {
   };
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5 sm:space-y-7">
       <section>
         <h1 className="font-rond text-[30px] font-semibold tracking-tight">{t.importPage.heading}</h1>
         <p className="mt-1 text-[14px]" style={{ color: 'var(--onSurfaceVariant)' }}>
@@ -146,7 +153,7 @@ export default function ImportPage() {
       <AppleMusicConnectCard />
 
       {/* Yoin Service Cards Row (harmonized custom hues per SettingsColors.kt) */}
-      <section className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-4">
+      <section className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
         {SERVICE_SHAPES.map((card) => {
           const label = getServiceLabel(card.id, locale);
           const tone = getServiceTone(card.id, activeSeed.h, dark);
@@ -156,7 +163,7 @@ export default function ImportPage() {
           return (
             <div
               key={card.id}
-              className="flex w-[220px] shrink-0 flex-col justify-between rounded-[20px] p-4 sm:w-auto"
+              className="flex min-h-[174px] w-[220px] shrink-0 snap-start flex-col justify-between rounded-[20px] p-4 sm:w-auto"
               style={{
                 background: active ? tone.container : 'var(--surfaceContainerLow)',
                 color: active ? tone.onContainer : 'var(--onSurface)',
@@ -177,7 +184,7 @@ export default function ImportPage() {
                     color: active ? tone.onContainer : 'var(--onSurfaceVariant)',
                   }}
                 >
-                  {count} {t.importPage.recordsCountSuffix}
+                  {count.toLocaleString()} {t.importPage.recordsCountSuffix}
                 </span>
               </div>
 
@@ -238,7 +245,10 @@ export default function ImportPage() {
               type="button"
               whileTap={{ scale: 0.96 }}
               transition={YoinMotion.expressiveFastSpatial}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                triggerHaptic('medium');
+                fileInputRef.current?.click();
+              }}
               className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-[14px] font-semibold"
               style={{ background: 'var(--primary)', color: 'var(--onPrimary)' }}
             >
@@ -286,7 +296,7 @@ export default function ImportPage() {
               <button
                 type="button"
                 onClick={() => commitStaged('merge')}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
                 style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
               >
                 <LibraryAdded size={16} />
@@ -295,7 +305,7 @@ export default function ImportPage() {
               <button
                 type="button"
                 onClick={() => commitStaged('replace')}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
                 style={{ background: 'var(--primary)', color: 'var(--onPrimary)' }}
               >
                 <Refresh size={16} />
@@ -361,7 +371,7 @@ export default function ImportPage() {
                   <button
                     type="button"
                     onClick={() => handleLoadSample(plat)}
-                    className="cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-semibold"
+                    className="cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-semibold transition-transform active:scale-[0.97]"
                     style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
                   >
                     {t.importPage.tryImportBtn}
@@ -370,7 +380,7 @@ export default function ImportPage() {
                     type="button"
                     onClick={() => handleDownloadSample(plat)}
                     aria-label={`${t.importPage.downloadSampleAriaPrefix} ${label}`}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full"
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-[0.94]"
                     style={{ background: 'var(--surfaceContainerHigh)', color: 'var(--onSurfaceVariant)' }}
                   >
                     <Download size={15} />
@@ -389,8 +399,11 @@ export default function ImportPage() {
           !isDemo ? (
             <button
               type="button"
-              onClick={resetToDemo}
-              className="inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium"
+              onClick={() => {
+                triggerHaptic('light');
+                resetToDemo();
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium transition-transform active:scale-[0.97]"
               style={{ color: 'var(--primary)' }}
             >
               <Refresh size={15} />
@@ -419,14 +432,17 @@ export default function ImportPage() {
                 </span>
               }
               title={localizedMeta.fileName}
-              subtitle={`${getServiceLabel(src.source, locale)} · ${localizedMeta.detectedFormatLabel} · ${src.recordCount} ${t.importPage.recordsCountSuffix}`}
+              subtitle={`${getServiceLabel(src.source, locale)} · ${localizedMeta.detectedFormatLabel} · ${src.recordCount.toLocaleString()} ${t.importPage.recordsCountSuffix}`}
               trailing={
                 !isDemo ? (
                   <button
                     type="button"
-                    onClick={() => removeSource(src.id)}
+                    onClick={() => {
+                      triggerHaptic('heavy');
+                      removeSource(src.id);
+                    }}
                     aria-label={`${t.importPage.removeSourceAriaPrefix} ${localizedMeta.fileName}`}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-[0.94]"
                     style={{ background: 'var(--surfaceContainerHigh)', color: 'var(--onSurfaceVariant)' }}
                   >
                     <Delete size={17} />
@@ -471,7 +487,10 @@ export default function ImportPage() {
             <div key={guide.id} className="yoin-seg-row overflow-hidden">
               <button
                 type="button"
-                onClick={() => setOpenGuide(isOpen ? null : guide.id)}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setOpenGuide(isOpen ? null : guide.id);
+                }}
                 className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left"
               >
                 <div className="flex items-center gap-3">

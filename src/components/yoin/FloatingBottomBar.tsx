@@ -13,6 +13,7 @@ import {
 } from 'yoin-symbols/react';
 import { useI18n } from '@/components/providers/I18nProvider';
 import { YoinMotion } from '@/design/motion';
+import { triggerHaptic } from '@/lib/haptics';
 
 interface NavItem {
   href: string;
@@ -48,7 +49,7 @@ export function FloatingBottomBar() {
           layout
           transition={YoinMotion.expressiveDefaultSpatial}
           aria-label={t.nav.ariaLabel}
-          className="pointer-events-auto flex h-[68px] w-fit items-center gap-2 rounded-[34px] p-[10px] sm:h-[60px] sm:rounded-[30px] sm:p-2"
+          className="pointer-events-auto flex h-[60px] w-fit items-center gap-2 rounded-[30px] p-2"
           style={{ background: 'var(--surfaceContainer)' }}
         >
           {navItems.map((item) => {
@@ -66,9 +67,12 @@ export function FloatingBottomBar() {
               >
                 <Link
                   href={item.href}
+                  onClick={() => triggerHaptic('medium')}
                   aria-label={item.label}
                   aria-current={active ? 'page' : undefined}
-                  className="relative flex h-[48px] items-center justify-center rounded-[24px] px-3.5 text-[14px] font-medium sm:h-[44px] sm:rounded-[22px] sm:px-3"
+                  className={`relative flex h-[44px] items-center justify-center rounded-[22px] text-[14px] font-medium ${
+                    active ? 'pl-3.5 pr-4' : 'w-[44px] px-0'
+                  }`}
                   style={{
                     color: active ? 'var(--onPrimary)' : 'var(--onSurfaceVariant)',
                     background: active ? 'transparent' : 'var(--surfaceContainerHigh)',
@@ -78,7 +82,7 @@ export function FloatingBottomBar() {
                     <motion.span
                       layoutId="yoin-bbar-active-pill"
                       transition={YoinMotion.expressiveDefaultSpatial}
-                      className="absolute inset-0 rounded-[24px] sm:rounded-[22px]"
+                      className="absolute inset-0 rounded-[22px]"
                       style={{ background: 'var(--primary)' }}
                     />
                   ) : null}
@@ -91,7 +95,6 @@ export function FloatingBottomBar() {
                         width: active ? 'auto' : 0,
                         opacity: active ? 1 : 0,
                         marginLeft: active ? 8 : 0,
-                        paddingRight: active ? 4 : 0,
                       }}
                       transition={YoinMotion.expressiveDefaultSpatial}
                       className="overflow-hidden whitespace-nowrap font-semibold"

@@ -99,10 +99,14 @@ export interface Dictionary {
       sectionSubtitle: string;
       genresTitle: string;
       comparisonTitle: string;
+      comparisonTitleShort: string;
+      comparisonSwipeHint: string;
       comparisonArtistLabel: string;
       comparisonSongLabel: string;
       comparisonAlbumLabel: string;
       monthlyChampionsTitle: string;
+      monthlyChampionsTitleShort: string;
+      monthlyChampionsSwipeHint: string;
       monthlyArtistLabel: string;
       monthlySongLabel: string;
       monthlyAlbumLabel: string;
@@ -124,6 +128,8 @@ export interface Dictionary {
     emptyMatches: string;
     countPrefix: string;
     countSuffix: string;
+    tapToOpenInsights: string;
+    closeInsightsAria: string;
     sourceCountSuffix: string;
     detailKind: {
       artist: string;
@@ -227,7 +233,6 @@ export interface Dictionary {
     overviewShelfTitle: string;
     overviewShelfSubtitle: string;
     manageLink: string;
-    connectQuickCta: string;
   };
 }
 
@@ -345,10 +350,14 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         sectionSubtitle: '基于你提供的 2026 Replay 年度统计整理（流派分布、2026 vs 2025 对比、1–11 月度冠军）',
         genresTitle: '2026 最爱曲风 Top 5',
         comparisonTitle: '2026 vs 2025 年度对比',
+        comparisonTitleShort: '年度对比',
+        comparisonSwipeHint: '2026 vs 2025 · 滑动 →',
         comparisonArtistLabel: '年度艺人对比',
         comparisonSongLabel: '年度单曲对比',
         comparisonAlbumLabel: '年度专辑对比',
         monthlyChampionsTitle: '1–11 月月度冠军一览',
+        monthlyChampionsTitleShort: '月度 #1 冠军',
+        monthlyChampionsSwipeHint: '1–11月 · 滑动 →',
         monthlyArtistLabel: '月度艺人',
         monthlySongLabel: '月度单曲',
         monthlyAlbumLabel: '月度专辑',
@@ -370,6 +379,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       emptyMatches: '没有匹配的排行条目',
       countPrefix: '共',
       countSuffix: '项记录',
+      tapToOpenInsights: '点击条目查看洞察',
+      closeInsightsAria: '关闭详情抽屉',
       sourceCountSuffix: '个音源',
       detailKind: {
         artist: '艺人洞察',
@@ -481,7 +492,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       overviewShelfTitle: 'Apple Music 高频循环',
       overviewShelfSubtitle: '点击封面可按封面真实底色实时切换全站主题',
       manageLink: '管理连接',
-      connectQuickCta: '连接 Apple Music',
     },
   },
   en: {
@@ -597,10 +607,14 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         sectionSubtitle: 'Curated from your 2026 Replay snapshots (Top Genres, 2026 vs 2025 Comparison, Jan–Nov Monthly #1s)',
         genresTitle: 'Top 5 Genres of 2026',
         comparisonTitle: 'Remember Last Year? (2026 vs 2025)',
+        comparisonTitleShort: 'Remember Last Year?',
+        comparisonSwipeHint: '2026 vs 2025 · Swipe →',
         comparisonArtistLabel: 'Top Artist',
         comparisonSongLabel: 'Top Song',
         comparisonAlbumLabel: 'Top Album',
         monthlyChampionsTitle: 'Monthly #1 Champions (Jan – Nov 2026)',
+        monthlyChampionsTitleShort: 'Monthly #1 Champions',
+        monthlyChampionsSwipeHint: 'Jan–Nov · Swipe →',
         monthlyArtistLabel: 'Artist',
         monthlySongLabel: 'Song',
         monthlyAlbumLabel: 'Album',
@@ -622,6 +636,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       emptyMatches: 'No matching items',
       countPrefix: '',
       countSuffix: 'items',
+      tapToOpenInsights: 'Tap item to open insights',
+      closeInsightsAria: 'Close insights drawer',
       sourceCountSuffix: 'sources',
       detailKind: {
         artist: 'Artist Insights',
@@ -733,7 +749,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       overviewShelfTitle: 'Apple Music Heavy Rotation',
       overviewShelfSubtitle: 'Tap any cover to shift the global SPEC_2025 palette from its artwork color',
       manageLink: 'Manage Sync',
-      connectQuickCta: 'Connect Apple Music',
     },
   },
 };

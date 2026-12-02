@@ -140,7 +140,7 @@ button {
 .yoin-seg-row {
   border-radius: var(--r-xs);
   background: var(--surfaceBright);
-  transition: background-color 220ms var(--spring-std), border-radius 260ms var(--spring-exp);
+  transition: background-color 220ms var(--spring-std), border-radius 260ms var(--spring-exp), transform 160ms var(--spring-exp);
 }
 
 .yoin-seg > .yoin-seg-row:first-child {
@@ -156,6 +156,16 @@ button {
 .yoin-seg-row[data-selected="true"] {
   border-radius: var(--r-xl);
   background: var(--surfaceContainerHigh);
+}
+
+.yoin-seg-row[data-selected="true"] + .yoin-seg-row {
+  border-top-left-radius: var(--r-li);
+  border-top-right-radius: var(--r-li);
+}
+
+.yoin-seg-row:has(+ .yoin-seg-row[data-selected="true"]) {
+  border-bottom-left-radius: var(--r-li);
+  border-bottom-right-radius: var(--r-li);
 }
 
 /* Custom subtle scrollbars */

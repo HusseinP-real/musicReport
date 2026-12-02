@@ -15,6 +15,7 @@ import { useI18n } from '@/components/providers/I18nProvider';
 import { useYoinTheme } from '@/components/providers/YoinThemeProvider';
 import { YoinMotion } from '@/design/motion';
 import { COLOR_SEEDS, generateExpressiveScheme } from '@/design/palette';
+import { triggerHaptic } from '@/lib/haptics';
 
 export function ThemePopover() {
   const [open, setOpen] = useState(false);
@@ -44,12 +45,15 @@ export function ThemePopover() {
   const activeSeedName = locale === 'zh' ? currentSeed.name : currentSeed.englishName;
 
   return (
-    <div ref={containerRef} className="relative flex items-center gap-2">
+    <div ref={containerRef} className="relative flex items-center gap-1.5 sm:gap-2">
       <motion.button
         type="button"
         whileTap={{ scale: 0.92 }}
         transition={YoinMotion.expressiveFastSpatial}
-        onClick={toggleDark}
+        onClick={() => {
+          triggerHaptic('light');
+          toggleDark();
+        }}
         aria-label={dark ? t.theme.toLightAria : t.theme.toDarkAria}
         className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors"
         style={{
@@ -64,10 +68,13 @@ export function ThemePopover() {
         type="button"
         whileTap={{ scale: 0.94 }}
         transition={YoinMotion.expressiveFastSpatial}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          triggerHaptic('light');
+          setOpen((prev) => !prev);
+        }}
         aria-expanded={open}
         aria-label={t.theme.popoverAria}
-        className="flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors"
+        className="flex h-10 w-10 cursor-pointer items-center justify-center gap-2 rounded-full px-0 text-[13px] font-medium transition-colors sm:w-auto sm:px-3.5"
         style={{
           background: open ? 'var(--primaryContainer)' : 'var(--surfaceContainerHigh)',
           color: open ? 'var(--onPrimaryContainer)' : 'var(--onSurface)',
@@ -103,7 +110,10 @@ export function ThemePopover() {
               {customFocusLabel ? (
                 <button
                   type="button"
-                  onClick={() => focusDynamicEntity(null)}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    focusDynamicEntity(null);
+                  }}
                   className="shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium"
                   style={{
                     background: 'var(--secondaryContainer)',
@@ -125,7 +135,10 @@ export function ThemePopover() {
                   <button
                     key={seed.key}
                     type="button"
-                    onClick={() => setSeedKey(seed.key)}
+                    onClick={() => {
+                      triggerHaptic('selection');
+                      setSeedKey(seed.key);
+                    }}
                     className="flex cursor-pointer items-center gap-2.5 rounded-[14px] p-2.5 text-left transition-transform active:scale-[0.97]"
                     style={{
                       background: selected ? 'var(--surfaceContainerHighest)' : 'var(--surfaceContainerLow)',

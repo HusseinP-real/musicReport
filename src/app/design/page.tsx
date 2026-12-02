@@ -39,6 +39,7 @@ import {
 import { SHAPE_NAMES } from '@/design/shapes';
 import { YoinTokens } from '@/design/tokens';
 import { getServiceLabel } from '@/lib/i18n/dictionaries';
+import { triggerHaptic } from '@/lib/haptics';
 
 const DEMO_ICONS = [
   { name: 'Home', Icon: Home },
@@ -96,8 +97,11 @@ export default function DesignLabPage() {
 
         <button
           type="button"
-          onClick={toggleDark}
-          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-semibold"
+          onClick={() => {
+            triggerHaptic('light');
+            toggleDark();
+          }}
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
           style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
         >
           {dark ? <LightMode size={18} /> : <DarkMode size={18} />}
@@ -117,8 +121,11 @@ export default function DesignLabPage() {
               <button
                 key={seed.key}
                 type="button"
-                onClick={() => setSeedKey(seed.key)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium"
+                onClick={() => {
+                  triggerHaptic('selection');
+                  setSeedKey(seed.key);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium transition-transform active:scale-95"
                 style={{
                   background: seedKey === seed.key ? 'var(--primary)' : 'var(--surfaceContainerHigh)',
                   color: seedKey === seed.key ? 'var(--onPrimary)' : 'var(--onSurfaceVariant)',
@@ -185,8 +192,11 @@ export default function DesignLabPage() {
           </div>
           <button
             type="button"
-            onClick={() => setBounced((b) => !b)}
-            className="shrink-0 cursor-pointer rounded-full px-4 py-2 text-[13px] font-semibold"
+            onClick={() => {
+              triggerHaptic('medium');
+              setBounced((b) => !b);
+            }}
+            className="shrink-0 cursor-pointer rounded-full px-4 py-2 text-[13px] font-semibold transition-transform active:scale-[0.97]"
             style={{ background: 'var(--primary)', color: 'var(--onPrimary)' }}
           >
             {t.designPage.triggerSpringBtn}
