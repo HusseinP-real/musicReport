@@ -1,0 +1,780 @@
+import type { ListeningPersona, MusicSource } from '@/lib/music/types';
+import type { Locale } from './types';
+
+export interface Dictionary {
+  metaTitle: string;
+  shell: {
+    brandGlyph: string;
+    demoBadge: string;
+    localBadge: string;
+    subtitles: {
+      overview: string;
+      rankings: string;
+      import: string;
+      design: string;
+    };
+  };
+  nav: {
+    ariaLabel: string;
+    overview: string;
+    rankings: string;
+    import: string;
+    demoPillTitle: string;
+    userPillTitle: string;
+    playsShortSuffix: string;
+  };
+  theme: {
+    toLightAria: string;
+    toDarkAria: string;
+    popoverAria: string;
+    focusPrefix: string;
+    heading: string;
+    subtitle: string;
+    resetFocus: string;
+    designLabLink: string;
+  };
+  language: {
+    switchToEnAria: string;
+    switchToZhAria: string;
+  };
+  services: {
+    labels: Record<MusicSource, string>;
+    cardFormats: Record<MusicSource, string>;
+    cardDescriptions: Record<MusicSource, string>;
+  };
+  overview: {
+    activeDaysSuffix: string;
+    noRecordsSpan: string;
+    heroTitle: string;
+    yearEnd2026HeroTitle: string;
+    yearEnd2026RangeBadge: string;
+    demoNotice: string;
+    localNotice: string;
+    importCtaDemo: string;
+    importCtaAdd: string;
+    rangeAria: string;
+    sourceAria: string;
+    ranges: {
+      all: string;
+      '2026': string;
+      '1y': string;
+      '90d': string;
+      '30d': string;
+    };
+    allSourcesLabel: string;
+    totalListeningLabel: string;
+    hoursUnit: string;
+    minutesUnit: string;
+    playsUnit: string;
+    dailyAvgLabel: string;
+    uniqueTracksLabel: string;
+    discoveryRateLabel: string;
+    topArtistLabel: string;
+    noArtistFallback: string;
+    topArtistFocusedHint: string;
+    topArtistTapHint: string;
+    personaLabel: string;
+    streakPrefix: string;
+    streakSuffix: string;
+    lateNightPrefix: string;
+    repeatChampionLabel: string;
+    mostIntenseDayLabel: string;
+    emptyValue: string;
+    monthlyTrendTitle: string;
+    noMonthlyData: string;
+    metricMinutes: string;
+    metricPlays: string;
+    artistsUnit: string;
+    filteredEmpty: string;
+    rhythmTitle: string;
+    peakLabel: string;
+    topArtistsHeading: string;
+    allRankingsLink: string;
+    topTracksHeading: string;
+    viewDetailsLink: string;
+    sourceBreakdownHeading: string;
+    sourceBreakdownNote: string;
+  };
+  rankings: {
+    heading: string;
+    subtitle: string;
+    sortDuration: string;
+    sortPlays: string;
+    tabsAria: string;
+    tabs: {
+      tracks: string;
+      artists: string;
+      albums: string;
+    };
+    searchPlaceholder: string;
+    clearSearchAria: string;
+    emptyMatches: string;
+    countPrefix: string;
+    countSuffix: string;
+    sourceCountSuffix: string;
+    detailKind: {
+      artist: string;
+      track: string;
+      album: string;
+    };
+    focusThemeActive: string;
+    focusThemeApply: string;
+    metricDuration: string;
+    metricPlays: string;
+    metricCompletion: string;
+    monthlyTrail: string;
+    sharePrefix: string;
+    relatedTracksTitle: string;
+  };
+  importPage: {
+    heading: string;
+    subtitle: string;
+    recordsCountSuffix: string;
+    dropzoneTitle: string;
+    dropzoneSubtitle: string;
+    chooseFilesBtn: string;
+    parsedOkPrefix: string;
+    parsedOkMiddle: string;
+    parsedOkSuffix: string;
+    parsedEmptyErr: string;
+    committedMergePrefix: string;
+    committedReplacePrefix: string;
+    committedSuffix: string;
+    sampleLoadedPrefix: string;
+    sampleLoadedSuffix: string;
+    previewTitle: string;
+    previewSubtitle: string;
+    mergeBtn: string;
+    replaceBtn: string;
+    detectedFormatPrefix: string;
+    skippedRowsPrefix: string;
+    skippedRowsSuffix: string;
+    samplesHeading: string;
+    csvSampleLabel: string;
+    jsonSampleLabel: string;
+    tryImportBtn: string;
+    downloadSampleAriaPrefix: string;
+    sourcesTitlePrefix: string;
+    modeDemo: string;
+    modeLocal: string;
+    restoreDemoBtn: string;
+    builtInBadge: string;
+    removeSourceAriaPrefix: string;
+    guidesTitle: string;
+    guides: {
+      spotifyTitle: string;
+      spotifySteps: string;
+      appleTitle: string;
+      appleSteps: string;
+      neteaseTitle: string;
+      neteaseSteps: string;
+    };
+  };
+  designPage: {
+    heading: string;
+    subtitle: string;
+    switchToLight: string;
+    switchToDark: string;
+    sec1Prefix: string;
+    sec1SeedPrefix: string;
+    sec2Title: string;
+    sec2Desc: string;
+    sec3Title: string;
+    sec3Desc: string;
+    triggerSpringBtn: string;
+    sec4Title: string;
+    sec5Title: string;
+    typePreviewTitle: string;
+    sec6Title: string;
+  };
+  appleMusic: {
+    cardTitle: string;
+    cardSubtitle: string;
+    connectedBadge: string;
+    notConfiguredBadge: string;
+    readyBadge: string;
+    connectBtn: string;
+    connectingBtn: string;
+    syncNowBtn: string;
+    disconnectBtn: string;
+    lastSyncedPrefix: string;
+    storefrontPrefix: string;
+    apiScopeNote: string;
+    manualTokenToggle: string;
+    manualTokenPlaceholder: string;
+    setupTitle: string;
+    setupSteps: string[];
+    heavyRotationTitle: string;
+    heavyRotationHint: string;
+    librarySnapshotLabel: string;
+    songsUnit: string;
+    syncedOkPrefix: string;
+    syncedOkMiddle: string;
+    syncedOkSuffix: string;
+    overviewShelfTitle: string;
+    overviewShelfSubtitle: string;
+    manageLink: string;
+    connectQuickCta: string;
+  };
+}
+
+export const DICTIONARIES: Record<Locale, Dictionary> = {
+  zh: {
+    metaTitle: 'MusicReport · 余韻听歌报告',
+    shell: {
+      brandGlyph: '余',
+      demoBadge: '演示数据',
+      localBadge: '本地数据',
+      subtitles: {
+        overview: '个人听歌报告与音乐记忆',
+        rankings: '深度排行与分栏洞察',
+        import: '多平台数据导入与管理',
+        design: 'M3 Expressive 设计规范实验室',
+      },
+    },
+    nav: {
+      ariaLabel: '主导航',
+      overview: '概览',
+      rankings: '排行',
+      import: '导入',
+      demoPillTitle: '余韻示例报告',
+      userPillTitle: '我的听歌报告',
+      playsShortSuffix: '次播放',
+    },
+    theme: {
+      toLightAria: '切换到浅色模式',
+      toDarkAria: '切换到深色模式',
+      popoverAria: '主题色板与设计实验室',
+      focusPrefix: '焦点',
+      heading: 'SPEC_2025 动态色彩',
+      subtitle: '源自 Yoin Expressive 取色规范',
+      resetFocus: '重置焦点色',
+      designLabLink: 'Yoin M3 Expressive 设计实验室',
+    },
+    language: {
+      switchToEnAria: 'Switch language to English',
+      switchToZhAria: '切换界面语言为中文',
+    },
+    services: {
+      labels: {
+        spotify: 'Spotify',
+        apple_music: 'Apple Music',
+        netease: '网易云音乐',
+        custom: '通用 / 本地',
+      },
+      cardFormats: {
+        spotify: 'Streaming_History_Audio_*.json / StreamingHistory*.json',
+        apple_music: 'Apple Music Play Activity.csv',
+        netease: 'JSON / CSV（含中英文字段自动识别）',
+        custom: '通用 CSV / JSON',
+      },
+      cardDescriptions: {
+        spotify: '支持完整扩展历史与账户标准历史 JSON',
+        apple_music: '支持 Apple 隐私门户导出的 CSV 播放活动表',
+        netease: '支持网易云听歌记录导出 JSON 或表格 CSV',
+        custom: '支持任意包含歌名、艺人、时长、时间的本地记录',
+      },
+    },
+    overview: {
+      activeDaysSuffix: '个活跃听歌日',
+      noRecordsSpan: '暂无记录',
+      heroTitle: '你的声音余韻',
+      yearEnd2026HeroTitle: '2026 年终听歌总结',
+      yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
+      demoNotice: '当前展示内置双语演示听歌库；点击「导入数据」即可解析你的 Spotify / Apple Music / 网易云历史记录。',
+      localNotice: '以下报告全部基于你导入的本地历史文件在浏览器端即时生成，数据不上传服务器。',
+      importCtaDemo: '导入我的数据',
+      importCtaAdd: '继续追加导入',
+      rangeAria: '时间范围筛选',
+      sourceAria: '音乐平台筛选',
+      ranges: {
+        all: '全部时段',
+        '2026': '2026 年终总结',
+        '1y': '近一年',
+        '90d': '近 90 天',
+        '30d': '近 30 天',
+      },
+      allSourcesLabel: '全部音源',
+      totalListeningLabel: '累计聆听时长',
+      hoursUnit: '小时',
+      minutesUnit: '分钟',
+      playsUnit: '次播放',
+      dailyAvgLabel: '日均听歌',
+      uniqueTracksLabel: '不同曲目',
+      discoveryRateLabel: '探索率',
+      topArtistLabel: '年度最爱艺人',
+      noArtistFallback: '暂无艺人',
+      topArtistFocusedHint: '已切换至艺人主题色（点击还原）',
+      topArtistTapHint: '点击切换为该艺人主题色',
+      personaLabel: '听歌人格',
+      streakPrefix: '连续打卡',
+      streakSuffix: '天',
+      lateNightPrefix: '深夜占比',
+      repeatChampionLabel: '单曲循环之最',
+      mostIntenseDayLabel: '最沉浸的一天',
+      emptyValue: '暂无',
+      monthlyTrendTitle: '月度听歌趋势',
+      noMonthlyData: '暂无月度数据',
+      metricMinutes: '时长 (分)',
+      metricPlays: '次数',
+      artistsUnit: '位艺人',
+      filteredEmpty: '当前筛选条件下暂无数据',
+      rhythmTitle: '24 小时节律',
+      peakLabel: '峰值',
+      topArtistsHeading: '常听艺人 Top 5',
+      allRankingsLink: '全部排行',
+      topTracksHeading: '单曲热榜 Top 5',
+      viewDetailsLink: '查看详情',
+      sourceBreakdownHeading: '音源分布',
+      sourceBreakdownNote: '支持同屏合并多个平台导出包，自动按固定色相家族与动态壁纸色协调区分。',
+    },
+    rankings: {
+      heading: '深度排行',
+      subtitle: '宽屏自动展开右栏详情（遵循 Yoin 自适应分栏原则：同一中性底色与无硬分割线）。',
+      sortDuration: '按总时长',
+      sortPlays: '按播放次数',
+      tabsAria: '榜单类别',
+      tabs: {
+        tracks: '单曲排行',
+        artists: '艺人排行',
+        albums: '专辑排行',
+      },
+      searchPlaceholder: '搜索歌曲、艺人或专辑...',
+      clearSearchAria: '清除搜索',
+      emptyMatches: '没有匹配的排行条目',
+      countPrefix: '共',
+      countSuffix: '项记录',
+      sourceCountSuffix: '个音源',
+      detailKind: {
+        artist: '艺人洞察',
+        track: '单曲洞察',
+        album: '专辑洞察',
+      },
+      focusThemeActive: '已套用该条目动态主题色（点击还原）',
+      focusThemeApply: '设为全局 SPEC_2025 动态主题色',
+      metricDuration: '累计时长',
+      metricPlays: '播放次数',
+      metricCompletion: '完播率',
+      monthlyTrail: '月度聆听轨迹',
+      sharePrefix: '占比',
+      relatedTracksTitle: '代表曲目',
+    },
+    importPage: {
+      heading: '数据导入与音源管理',
+      subtitle: '所有 JSON / CSV 文件仅在当前浏览器本地解析与分析，绝不上传至任何云端服务器。',
+      recordsCountSuffix: '条',
+      dropzoneTitle: '拖拽或选择听歌导出文件',
+      dropzoneSubtitle: '支持一次多选多个 .json 或 .csv 文件（例如 Spotify 的多个年度分片 Streaming_History_Audio_*.json）。',
+      chooseFilesBtn: '选择本地文件',
+      parsedOkPrefix: '已解析',
+      parsedOkMiddle: '个文件，共识别出',
+      parsedOkSuffix: '条有效播放记录，请选择导入方式。',
+      parsedEmptyErr: '未能在所选文件中识别到有效播放记录，请检查文件格式或先下载示例文件对比。',
+      committedMergePrefix: '已合并',
+      committedReplacePrefix: '已替换',
+      committedSuffix: '条听歌记录到当前报告，请前往「概览」或「排行」查看！',
+      sampleLoadedPrefix: '已加载',
+      sampleLoadedSuffix: '条记录），可直接合并或替换。',
+      previewTitle: '解析预览',
+      previewSubtitle: '确认以下文件解析结果无误后，选择合并或替换当前报告。',
+      mergeBtn: '合并到当前报告',
+      replaceBtn: '替换当前报告',
+      detectedFormatPrefix: '识别格式：',
+      skippedRowsPrefix: '已跳过',
+      skippedRowsSuffix: '条无效行',
+      samplesHeading: '手头暂时没有导出文件？试试示例数据',
+      csvSampleLabel: 'CSV 示例模板',
+      jsonSampleLabel: 'JSON 示例模板',
+      tryImportBtn: '试导入',
+      downloadSampleAriaPrefix: '下载示例',
+      sourcesTitlePrefix: '当前生效的数据来源',
+      modeDemo: '演示模式',
+      modeLocal: '已导入本地数据',
+      restoreDemoBtn: '恢复演示数据集',
+      builtInBadge: '内置演示',
+      removeSourceAriaPrefix: '移除',
+      guidesTitle: '各平台听歌数据导出指南',
+      guides: {
+        spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
+        spotifySteps:
+          '登录 spotify.com/account/privacy → 请求 "Extended streaming history"（或 "Account data"）→ 收到邮件下载 zip 解压 → 将 Streaming_History_Audio_*.json 拖入上方导入区。',
+        appleTitle: 'Apple Music · 隐私门户 Play Activity',
+        appleSteps:
+          '登录 privacy.apple.com → 选择「请求获取您的数据副本」→ 勾选「Apple 媒体服务信息」→ 解压后上传 Apple Music - Play Activity.csv。',
+        neteaseTitle: '网易云音乐 · 本地导出或自定义整理表',
+        neteaseSteps:
+          '支持导入通过第三方备份工具导出的 JSON / CSV 文件（自动识别 songName / 歌曲名、artistName / 歌手、albumName / 专辑、playedAt / 播放时间、durationMs / 时长、playCount / 播放次数）。',
+      },
+    },
+    designPage: {
+      heading: 'Yoin Material 3 Expressive 设计实验室',
+      subtitle: '实时校验 SPEC_2025 动态取色、服务色协调、15 种连续形状、Google Sans Flex 可变字体轴与弹簧物理。',
+      switchToLight: '切换浅色模式',
+      switchToDark: '切换深色模式',
+      sec1Prefix: '1. SPEC_2025 动态色板',
+      sec1SeedPrefix: '当前种子：',
+      sec2Title: '2. 音乐服务自定义色（向主色协调 ≤ 10°）',
+      sec2Desc: '服务色不随歌曲封面漂移，仅向主色相协调最多 10° 以保证互不混淆。',
+      sec3Title: '3. Motion Physics 弹簧物理对比',
+      sec3Desc: '点击按钮触发 Compose 换算而来的 motion/react 真实弹簧曲线。',
+      triggerSpringBtn: '触发弹簧位移',
+      sec4Title: '4. 15 种 MaterialShapes 装饰容器',
+      sec5Title: '5. 10 级圆角尺度 & Google Sans Flex',
+      typePreviewTitle: 'Google Sans Flex · ROND 100 圆润标题',
+      sec6Title: '6. Yoin Symbols 图标系统（1.5px 圆润描边 · 实心双态）',
+    },
+    appleMusic: {
+      cardTitle: 'Apple Music 实时连接 (MusicKit JS v3)',
+      cardSubtitle: '使用 Apple ID 一键登录，直接拉取最近播放、高频循环与曲库流派分布。',
+      connectedBadge: '已连接',
+      notConfiguredBadge: '待配置凭据',
+      readyBadge: 'MusicKit 就绪',
+      connectBtn: '登录并连接 Apple Music',
+      connectingBtn: '正在连接与同步...',
+      syncNowBtn: '立即同步',
+      disconnectBtn: '断开连接',
+      lastSyncedPrefix: '上次同步',
+      storefrontPrefix: '曲库区域',
+      apiScopeNote:
+        'MusicKit 官方接口实时返回最近播放（约 30 首）、高频循环与曲库流派，每次点击同步都会自动去重并持续累积你的记录；如需补全过往整年精确分钟数，仍可在下方导入 Play Activity CSV。',
+      manualTokenToggle: '或手动粘贴 Developer Token (JWT) 测试',
+      manualTokenPlaceholder: '粘贴 ES256 Developer Token...',
+      setupTitle: '服务端凭据配置指南（.env.local）',
+      setupSteps: [
+        '1. 登录 Apple Developer Portal → Certificates, Identifiers & Profiles → Keys，新建启用 MusicKit 的 Key（下载 .p8 私钥）。',
+        '2. 复制项目根目录 .env.example 为 .env.local，填入 APPLE_MUSIC_TEAM_ID、APPLE_MUSIC_KEY_ID 与 APPLE_MUSIC_PRIVATE_KEY（换行替换为 \\n）。',
+        '3. 重启 Next.js 服务后，/api/apple-music/token 会自动使用 ES256 签发短期 Developer Token，绝不向前端暴露私钥。',
+      ],
+      heavyRotationTitle: '近期高频循环 (Heavy Rotation)',
+      heavyRotationHint: '点击任意专辑封面，立即抽取真实封面底色驱动全站 SPEC_2025 主题',
+      librarySnapshotLabel: '曲库样本',
+      songsUnit: '首歌曲',
+      syncedOkPrefix: '已同步 Apple Music（新增',
+      syncedOkMiddle: '条播放记录，高频循环',
+      syncedOkSuffix: '张专辑）',
+      overviewShelfTitle: 'Apple Music 高频循环',
+      overviewShelfSubtitle: '点击封面可按封面真实底色实时切换全站主题',
+      manageLink: '管理连接',
+      connectQuickCta: '连接 Apple Music',
+    },
+  },
+  en: {
+    metaTitle: 'MusicReport · Yoin Listening Insights',
+    shell: {
+      brandGlyph: 'Y',
+      demoBadge: 'Demo Data',
+      localBadge: 'Local Data',
+      subtitles: {
+        overview: 'Personal Listening Report & Memories',
+        rankings: 'Deep Rankings & Split-Column Insights',
+        import: 'Multi-Platform Data Import & Sources',
+        design: 'M3 Expressive Design System Lab',
+      },
+    },
+    nav: {
+      ariaLabel: 'Primary navigation',
+      overview: 'Overview',
+      rankings: 'Rankings',
+      import: 'Import',
+      demoPillTitle: 'Yoin Demo Report',
+      userPillTitle: 'My Listening Report',
+      playsShortSuffix: 'plays',
+    },
+    theme: {
+      toLightAria: 'Switch to light mode',
+      toDarkAria: 'Switch to dark mode',
+      popoverAria: 'Color palette & Design Lab',
+      focusPrefix: 'Focus',
+      heading: 'SPEC_2025 Dynamic Color',
+      subtitle: 'Ported from Yoin Expressive color system',
+      resetFocus: 'Reset Focus',
+      designLabLink: 'Yoin M3 Expressive Design Lab',
+    },
+    language: {
+      switchToEnAria: 'Switch language to English',
+      switchToZhAria: '切换界面语言为中文',
+    },
+    services: {
+      labels: {
+        spotify: 'Spotify',
+        apple_music: 'Apple Music',
+        netease: 'NetEase Cloud',
+        custom: 'Generic / Local',
+      },
+      cardFormats: {
+        spotify: 'Streaming_History_Audio_*.json / StreamingHistory*.json',
+        apple_music: 'Apple Music Play Activity.csv',
+        netease: 'JSON / CSV (auto-detects EN & ZH headers)',
+        custom: 'Generic CSV / JSON',
+      },
+      cardDescriptions: {
+        spotify: 'Supports Extended Streaming History & Account Data JSON',
+        apple_music: 'Supports Apple Privacy Portal CSV Play Activity exports',
+        netease: 'Supports NetEase Cloud listening history JSON or CSV tables',
+        custom: 'Supports any file with track, artist, duration, and timestamp',
+      },
+    },
+    overview: {
+      activeDaysSuffix: 'active listening days',
+      noRecordsSpan: 'No records',
+      heroTitle: 'Your Sonic Afterglow',
+      yearEnd2026HeroTitle: '2026 Year-End Summary',
+      yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
+      demoNotice: 'Showing the built-in bilingual demo library. Open Import to parse your Spotify, Apple Music, or NetEase history locally.',
+      localNotice: 'Everything below is computed locally in your browser from your imported history—nothing is uploaded.',
+      importCtaDemo: 'Import My Data',
+      importCtaAdd: 'Add More Files',
+      rangeAria: 'Time range filter',
+      sourceAria: 'Music platform filter',
+      ranges: {
+        all: 'All Time',
+        '2026': '2026 Year-End',
+        '1y': 'Past Year',
+        '90d': 'Last 90d',
+        '30d': 'Last 30d',
+      },
+      allSourcesLabel: 'All Sources',
+      totalListeningLabel: 'Total Listening Time',
+      hoursUnit: 'hrs',
+      minutesUnit: 'min',
+      playsUnit: 'plays',
+      dailyAvgLabel: 'Daily Avg',
+      uniqueTracksLabel: 'Unique Tracks',
+      discoveryRateLabel: 'Discovery',
+      topArtistLabel: 'Top Artist',
+      noArtistFallback: 'No Artist',
+      topArtistFocusedHint: 'Dynamic theme active (tap to reset)',
+      topArtistTapHint: 'Tap to apply artist dynamic theme',
+      personaLabel: 'Listening Persona',
+      streakPrefix: 'Streak',
+      streakSuffix: 'd',
+      lateNightPrefix: 'Late Night',
+      repeatChampionLabel: 'Repeat Champion',
+      mostIntenseDayLabel: 'Peak Listening Day',
+      emptyValue: 'None',
+      monthlyTrendTitle: 'Monthly Trend',
+      noMonthlyData: 'No monthly data',
+      metricMinutes: 'Minutes',
+      metricPlays: 'Plays',
+      artistsUnit: 'artists',
+      filteredEmpty: 'No records match the current filters',
+      rhythmTitle: '24-Hour Rhythm',
+      peakLabel: 'Peak',
+      topArtistsHeading: 'Top 5 Artists',
+      allRankingsLink: 'View All',
+      topTracksHeading: 'Top 5 Tracks',
+      viewDetailsLink: 'Explore',
+      sourceBreakdownHeading: 'Source Breakdown',
+      sourceBreakdownNote: 'Merge exports across platforms; each service keeps a fixed harmonized hue family.',
+    },
+    rankings: {
+      heading: 'Deep Rankings',
+      subtitle: 'Wide screens expand a detail column beside the list (Yoin Adaptive Principle #3: shared neutral surface).',
+      sortDuration: 'By Duration',
+      sortPlays: 'By Plays',
+      tabsAria: 'Ranking category',
+      tabs: {
+        tracks: 'Tracks',
+        artists: 'Artists',
+        albums: 'Albums',
+      },
+      searchPlaceholder: 'Search tracks, artists, or albums...',
+      clearSearchAria: 'Clear search',
+      emptyMatches: 'No matching items',
+      countPrefix: '',
+      countSuffix: 'items',
+      sourceCountSuffix: 'sources',
+      detailKind: {
+        artist: 'Artist Insights',
+        track: 'Track Insights',
+        album: 'Album Insights',
+      },
+      focusThemeActive: 'Dynamic Theme Active (Tap to Reset)',
+      focusThemeApply: 'Apply as Global SPEC_2025 Theme',
+      metricDuration: 'Duration',
+      metricPlays: 'Plays',
+      metricCompletion: 'Completion',
+      monthlyTrail: 'Monthly Listening Trail',
+      sharePrefix: 'Share',
+      relatedTracksTitle: 'Top Tracks',
+    },
+    importPage: {
+      heading: 'Data Import & Sources',
+      subtitle: 'All JSON and CSV files are parsed and analyzed strictly inside your browser with zero server uploads.',
+      recordsCountSuffix: 'plays',
+      dropzoneTitle: 'Drop or Choose Listening Export Files',
+      dropzoneSubtitle: 'Select multiple .json or .csv files at once (e.g. yearly Spotify Streaming_History_Audio_*.json shards).',
+      chooseFilesBtn: 'Choose Local Files',
+      parsedOkPrefix: 'Parsed',
+      parsedOkMiddle: 'file(s) with',
+      parsedOkSuffix: 'valid plays. Choose how to apply them below.',
+      parsedEmptyErr: 'No valid playback records found. Check the file format or download a sample template to compare.',
+      committedMergePrefix: 'Merged',
+      committedReplacePrefix: 'Replaced report with',
+      committedSuffix: 'plays! Switch to Overview or Rankings to explore.',
+      sampleLoadedPrefix: 'Loaded',
+      sampleLoadedSuffix: 'plays) — ready to merge or replace.',
+      previewTitle: 'Parse Preview',
+      previewSubtitle: 'Verify detected formats and counts before merging or replacing your active report.',
+      mergeBtn: 'Merge into Report',
+      replaceBtn: 'Replace Report',
+      detectedFormatPrefix: 'Format: ',
+      skippedRowsPrefix: 'skipped',
+      skippedRowsSuffix: 'invalid rows',
+      samplesHeading: 'No export files on hand? Try a sample dataset',
+      csvSampleLabel: 'CSV Sample Template',
+      jsonSampleLabel: 'JSON Sample Template',
+      tryImportBtn: 'Try Import',
+      downloadSampleAriaPrefix: 'Download sample for',
+      sourcesTitlePrefix: 'Active Data Sources',
+      modeDemo: 'Demo Mode',
+      modeLocal: 'Local Imports',
+      restoreDemoBtn: 'Restore Demo Dataset',
+      builtInBadge: 'Built-in Demo',
+      removeSourceAriaPrefix: 'Remove',
+      guidesTitle: 'Platform Export Guides',
+      guides: {
+        spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
+        spotifySteps:
+          'Sign in at spotify.com/account/privacy → request "Extended streaming history" (or "Account data") → extract the emailed zip → drop Streaming_History_Audio_*.json above.',
+        appleTitle: 'Apple Music · Privacy Portal Play Activity',
+        appleSteps:
+          'Sign in at privacy.apple.com → choose "Request a copy of your data" → check "Apple Media Services information" → extract and upload Apple Music - Play Activity.csv.',
+        neteaseTitle: 'NetEase Cloud Music · Local JSON or CSV Exports',
+        neteaseSteps:
+          'Supports JSON or CSV exports from backup scripts (automatically matches songName/歌曲名, artistName/歌手, albumName/专辑, playedAt/播放时间, durationMs/时长, playCount/播放次数).',
+      },
+    },
+    designPage: {
+      heading: 'Yoin Material 3 Expressive Design Lab',
+      subtitle: 'Live inspection of SPEC_2025 dynamic color roles, harmonized service hues, 15 continuous shapes, Google Sans Flex axes, and springs.',
+      switchToLight: 'Switch to Light',
+      switchToDark: 'Switch to Dark',
+      sec1Prefix: '1. SPEC_2025 Dynamic Palette',
+      sec1SeedPrefix: 'Seed: ',
+      sec2Title: '2. Harmonized Service Hues (Capped at ≤ 10°)',
+      sec2Desc: 'Service colors never drift with song covers; they harmonize at most 10° toward the wallpaper primary.',
+      sec3Title: '3. Motion Physics Spring Comparison',
+      sec3Desc: 'Click to trigger real spring curves converted from Jetpack Compose physics to motion/react.',
+      triggerSpringBtn: 'Trigger Springs',
+      sec4Title: '4. 15 MaterialShapes Containers',
+      sec5Title: '5. 10-Level Radii & Google Sans Flex',
+      typePreviewTitle: 'Google Sans Flex · ROND 100 Rounded Display',
+      sec6Title: '6. Yoin Symbols Iconography (1.5px Rounded Stroke)',
+    },
+    appleMusic: {
+      cardTitle: 'Apple Music Live Sync (MusicKit JS v3)',
+      cardSubtitle: 'Sign in with Apple ID to fetch recently played tracks, Heavy Rotation, and library genre insights.',
+      connectedBadge: 'Connected',
+      notConfiguredBadge: 'Setup Required',
+      readyBadge: 'MusicKit Ready',
+      connectBtn: 'Sign in & Connect Apple Music',
+      connectingBtn: 'Connecting & Syncing...',
+      syncNowBtn: 'Sync Now',
+      disconnectBtn: 'Disconnect',
+      lastSyncedPrefix: 'Last synced',
+      storefrontPrefix: 'Storefront',
+      apiScopeNote:
+        'MusicKit live APIs provide ~30 recent plays, Heavy Rotation, and library snapshots. Each sync deduplicates and accumulates history over time; use Play Activity CSV below if you need exact full-year historical minutes.',
+      manualTokenToggle: 'Or paste a Developer Token (JWT) manually to test',
+      manualTokenPlaceholder: 'Paste ES256 Developer Token...',
+      setupTitle: 'Server Credential Setup (.env.local)',
+      setupSteps: [
+        '1. In Apple Developer Portal -> Certificates, Identifiers & Profiles -> Keys, create a MusicKit-enabled key and download the .p8 file.',
+        '2. Copy .env.example to .env.local and set APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID, and APPLE_MUSIC_PRIVATE_KEY (escape newlines as \\n).',
+        '3. Restart Next.js; /api/apple-music/token signs short-lived ES256 JWTs on the server without exposing your private key.',
+      ],
+      heavyRotationTitle: 'Heavy Rotation (Live)',
+      heavyRotationHint: 'Tap any artwork to apply its real bgColor to the global SPEC_2025 Expressive theme',
+      librarySnapshotLabel: 'Library Sample',
+      songsUnit: 'songs',
+      syncedOkPrefix: 'Synced Apple Music (added',
+      syncedOkMiddle: 'plays,',
+      syncedOkSuffix: 'Heavy Rotation items)',
+      overviewShelfTitle: 'Apple Music Heavy Rotation',
+      overviewShelfSubtitle: 'Tap any cover to shift the global SPEC_2025 palette from its artwork color',
+      manageLink: 'Manage Sync',
+      connectQuickCta: 'Connect Apple Music',
+    },
+  },
+};
+
+export function getServiceLabel(source: MusicSource, locale: Locale): string {
+  return DICTIONARIES[locale].services.labels[source];
+}
+
+const PERSONA_COPY: Record<Locale, Record<ListeningPersona['id'], { title: string; subtitle: string }>> = {
+  zh: {
+    night_owl: {
+      title: '深夜余韵',
+      subtitle: '夜色越深，你的耳机越清醒，偏爱在寂静时段反复咀嚼旋律。',
+    },
+    morning_commuter: {
+      title: '晨光通勤',
+      subtitle: '节奏总与早高峰同行，用清晰的节拍开启一天。',
+    },
+    afternoon_wanderer: {
+      title: '午后漫游',
+      subtitle: '阳光斜照与专注工作的间隙，音乐是你最稳定的背景声场。',
+    },
+    all_day_explorer: {
+      title: '全天候乐迷',
+      subtitle: '从日落到入夜分布均衡，随时随地都能切入心仪的唱片。',
+    },
+  },
+  en: {
+    night_owl: {
+      title: 'Midnight Echoes',
+      subtitle: 'Your headphones come alive after dark, lingering over melodies in the quiet hours.',
+    },
+    morning_commuter: {
+      title: 'Morning Transit',
+      subtitle: 'Your rhythm moves with the morning rush, setting the tone for the day ahead.',
+    },
+    afternoon_wanderer: {
+      title: 'Afternoon Drift',
+      subtitle: 'Between sunlit hours and deep focus, music forms your steadiest soundscape.',
+    },
+    all_day_explorer: {
+      title: 'All-Day Listener',
+      subtitle: 'Balanced from dusk to midnight—always ready to drop into the right record.',
+    },
+  },
+};
+
+export function getPersonaCopy(id: ListeningPersona['id'], locale: Locale): { title: string; subtitle: string } {
+  return PERSONA_COPY[locale][id];
+}
+
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function formatMonthLabel(monthKey: string, locale: Locale): string {
+  const [, mStr] = monthKey.split('-');
+  const m = Number(mStr);
+  if (!Number.isFinite(m) || m < 1 || m > 12) return monthKey;
+  return locale === 'zh' ? `${m}月` : EN_MONTHS[m - 1];
+}
+
+export function localizeDemoSourceMeta(
+  id: string,
+  fileName: string,
+  detectedFormatLabel: string,
+  locale: Locale
+): { fileName: string; detectedFormatLabel: string } {
+  if (id === 'live_apple_music') {
+    return locale === 'zh'
+      ? { fileName, detectedFormatLabel }
+      : { fileName: 'Apple Music Live Sync', detectedFormatLabel: 'MusicKit JS v3 Live Sync' };
+  }
+  if (locale === 'zh') return { fileName, detectedFormatLabel };
+  if (id === 'demo_spotify') {
+    return { fileName: 'Spotify Sample Listening History', detectedFormatLabel: 'Built-in Demo Dataset' };
+  }
+  if (id === 'demo_apple_music') {
+    return { fileName: 'Apple Music Sample Play Activity', detectedFormatLabel: 'Built-in Demo Dataset' };
+  }
+  if (id === 'demo_netease') {
+    return { fileName: 'NetEase Cloud Sample Export', detectedFormatLabel: 'Built-in Demo Dataset' };
+  }
+  return { fileName, detectedFormatLabel };
+}

@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+:root {
+  --font: "Google Sans Flex", "Google Sans", "Google Sans Text", "Roboto Flex", Roboto, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+
+  /* 10-level M3 Expressive corner radius scale */
+  --r-none: 0px;
+  --r-xs: 4px;
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 16px;
+  --r-li: 20px;
+  --r-xl: 28px;
+  --r-xli: 32px;
+  --r-xxl: 48px;
+  --r-full: 999px;
+
+  --spring-exp: cubic-bezier(.34, 1.36, .64, 1);
+  --spring-std: cubic-bezier(.2, 0, 0, 1);
+
+  /* SSR default: Yoin Violet SPEC_2025 Dark Theme (eliminates FOUC) */
+  --primary: oklch(78.2% 0.130 288.0);
+  --onPrimary: oklch(26.1% 0.123 288.0);
+  --primaryContainer: oklch(71.5% 0.159 288.0);
+  --onPrimaryContainer: oklch(19.3% 0.097 288.0);
+  --wash: oklch(34.7% 0.145 288.0);
+  --secondary: oklch(76.6% 0.050 256.0);
+  --onSecondary: oklch(26.1% 0.047 256.0);
+  --secondaryContainer: oklch(34.7% 0.055 256.0);
+  --onSecondaryContainer: oklch(84.6% 0.044 256.0);
+  --tertiary: oklch(76.6% 0.101 336.0);
+  --onTertiary: oklch(26.1% 0.093 336.0);
+  --tertiaryContainer: oklch(34.7% 0.110 336.0);
+  --onTertiaryContainer: oklch(84.6% 0.088 336.0);
+  --vivid: oklch(76.6% 0.126 336.0);
+  --onVivid: oklch(21.9% 0.099 336.0);
+  --surface: oklch(12.2% 0.016 288.0);
+  --surfaceDim: oklch(12.2% 0.016 288.0);
+  --surfaceBright: oklch(29.6% 0.022 288.0);
+  --surfaceContainerLowest: oklch(9.4% 0.014 288.0);
+  --surfaceContainerLow: oklch(16.7% 0.018 288.0);
+  --surfaceContainer: oklch(18.8% 0.019 288.0);
+  --surfaceContainerHigh: oklch(23.5% 0.021 288.0);
+  --surfaceContainerHighest: oklch(27.8% 0.022 288.0);
+  --onSurface: oklch(86.2% 0.017 288.0);
+  --surfaceVariant: oklch(32.9% 0.044 288.0);
+  --onSurfaceVariant: oklch(74.9% 0.041 288.0);
+  --outline: oklch(60.0% 0.044 288.0);
+  --outlineVariant: oklch(34.7% 0.044 288.0);
+  --inverseSurface: oklch(84.6% 0.018 288.0);
+  --inverseOnSurface: oklch(26.1% 0.022 288.0);
+  --error: oklch(76.6% 0.128 25.0);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--font);
+  background: var(--surface);
+  color: var(--onSurface);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 320ms var(--spring-std), color 320ms var(--spring-std);
+}
+
+button {
+  font: inherit;
+}
+
+.font-rond {
+  font-variation-settings: "ROND" 100;
+}
+
+.groove-score {
+  font-variation-settings: "wght" 690, "ROND" 50, "wdth" 92;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Yoin card surface wash: color-mix(in oklab, card accent 22%, surfaceContainerLow) */
+.yoin-card-wash {
+  background: color-mix(in oklab, var(--card-pal, var(--primary)) 22%, var(--surfaceContainerLow));
+  transition: background-color 280ms var(--spring-std);
+}
+
+/* Yoin FloatingBottomBar halftone dissolve field (6px staggered dot matrix, no drop shadow) */
+.yoin-bottom-dissolve {
+  position: fixed;
+  z-index: 29;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 112px;
+  pointer-events: none;
+  background: radial-gradient(circle at 3px 3px, transparent 1.3px, var(--surface) 2.6px) 0 0 / 6px 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 46px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 46px);
+}
+
+.yoin-bottom-dissolve::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 3px 3px, transparent 0.6px, var(--surface) 1.6px) 0 0 / 6px 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 30%, #000 75%);
+  mask-image: linear-gradient(to bottom, transparent 30%, #000 75%);
+}
+
+/* Yoin Top Tide Seam (two soft waves under fixed top chrome) */
+.yoin-top-tide {
+  position: relative;
+}
+
+.yoin-top-tide::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  height: 10px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--surface) 88%, transparent), transparent);
+}
+
+/* Yoin / Pixel Segmented List (20px outer corners, 4px inner corners, 2px gap) */
+.yoin-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.yoin-seg-row {
+  border-radius: var(--r-xs);
+  background: var(--surfaceBright);
+  transition: background-color 220ms var(--spring-std), border-radius 260ms var(--spring-exp);
+}
+
+.yoin-seg > .yoin-seg-row:first-child {
+  border-top-left-radius: var(--r-li);
+  border-top-right-radius: var(--r-li);
+}
+
+.yoin-seg > .yoin-seg-row:last-child {
+  border-bottom-left-radius: var(--r-li);
+  border-bottom-right-radius: var(--r-li);
+}
+
+.yoin-seg-row[data-selected="true"] {
+  border-radius: var(--r-xl);
+  background: var(--surfaceContainerHigh);
+}
+
+/* Custom subtle scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  .yoin-card-wash,
+  .yoin-seg-row {
+    transition: none !important;
+  }
+}

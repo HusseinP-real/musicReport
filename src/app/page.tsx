@@ -1,0 +1,745 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { motion } from 'motion/react';
+import {
+  Artist,
+  Calendar,
+  Check,
+  ChevronRight,
+  History,
+  Insights,
+  LibraryAdd,
+  MusicNote,
+  Palette,
+  Sparkle,
+  Trophy,
+} from 'yoin-symbols/react';
+import { useI18n } from '@/components/providers/I18nProvider';
+import { useMusicReport } from '@/components/providers/MusicReportProvider';
+import { useYoinTheme } from '@/components/providers/YoinThemeProvider';
+import { ExpressiveChipRow, type ChipOption } from '@/components/yoin/ExpressiveChipRow';
+import { MaterialShape, ShapeBadge } from '@/components/yoin/MaterialShape';
+import { YoinMotion } from '@/design/motion';
+import { cardPaletteForKey, getServiceTone } from '@/design/palette';
+import { pickShapeForKey } from '@/design/shapes';
+import { formatMonthLabel, getPersonaCopy, getServiceLabel } from '@/lib/i18n/dictionaries';
+import type { MusicSource, TimeRangeFilter } from '@/lib/music/types';
+
+export default function OverviewPage() {
+  const { report, filter, setTimeRange, setSourceFilter, isDemo, appleMusicSnapshot } = useMusicReport();
+  const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
+  const { locale, t } = useI18n();
+
+  const [trendMetric, setTrendMetric] = useState<'minutes' | 'plays'>('minutes');
+  const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
+  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
+
+  const rangeOptions = useMemo<ChipOption<TimeRangeFilter>[]>(
+    () => [
+      { value: 'all', label: t.overview.ranges.all },
+      { value: '2026', label: t.overview.ranges['2026'] },
+      { value: '1y', label: t.overview.ranges['1y'] },
+      { value: '90d', label: t.overview.ranges['90d'] },
+      { value: '30d', label: t.overview.ranges['30d'] },
+    ],
+    [t]
+  );
+
+  const sourceOptions = useMemo<ChipOption<'all' | MusicSource>[]>(() => {
+    const spTone = getServiceTone('spotify', activeSeed.h, dark);
+    const amTone = getServiceTone('apple_music', activeSeed.h, dark);
+    const neTone = getServiceTone('netease', activeSeed.h, dark);
+    return [
+      { value: 'all', label: t.overview.allSourcesLabel },
+      { value: 'spotify', label: getServiceLabel('spotify', locale), accentColor: spTone.accent },
+      { value: 'apple_music', label: getServiceLabel('apple_music', locale), accentColor: amTone.accent },
+      { value: 'netease', label: getServiceLabel('netease', locale), accentColor: neTone.accent },
+    ];
+  }, [activeSeed.h, dark, locale, t.overview.allSourcesLabel]);
+
+  const topArtist = report.topArtists[0] ?? null;
+  const topArtistPalette = useMemo(
+    () => (topArtist ? cardPaletteForKey(topArtist.name, dark) : { pal: 'var(--primary)', acc: 'var(--primary)', hue: 288 }),
+    [topArtist, dark]
+  );
+
+  const personaCopy = useMemo(
+    () => getPersonaCopy(report.persona.id, locale),
+    [report.persona.id, locale]
+  );
+
+  const maxMonthlyVal = useMemo(() => {
+    const vals = report.monthlyTrend.map((m) => (trendMetric === 'minutes' ? m.totalMinutes : m.playCount));
+    return Math.max(1, ...vals);
+  }, [report.monthlyTrend, trendMetric]);
+
+  const maxHourlyMins = useMemo(() => {
+    return Math.max(1, ...report.hourlyDistribution.map((h) => h.totalMinutes));
+  }, [report.hourlyDistribution]);
+
+  const activeMonth =
+    hoveredMonthIdx !== null
+      ? report.monthlyTrend[hoveredMonthIdx]
+      : report.monthlyTrend[report.monthlyTrend.length - 1] ?? null;
+
+  const activeHourBucket =
+    hoveredHour !== null
+      ? report.hourlyDistribution[hoveredHour]
+      : report.hourlyDistribution[report.highlights.peakHour] ?? null;
+
+  const dateSpanLabel = useMemo(() => {
+    if (filter.range === '2026') return t.overview.yearEnd2026RangeBadge;
+    if (!report.dateSpan) return t.overview.noRecordsSpan;
+    const fmt = (ts: number) => {
+      const d = new Date(ts);
+      return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    return `${fmt(report.dateSpan.start)} — ${fmt(report.dateSpan.end)}`;
+  }, [filter.range, report.dateSpan, t.overview.noRecordsSpan, t.overview.yearEnd2026RangeBadge]);
+
+  return (
+    <div className="space-y-6">
+      {/* Editorial Hero Header */}
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium" style={{ color: 'var(--primary)' }}>
+            <Calendar size={15} />
+            <span className="tabular-nums">{dateSpanLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {report.activeDays} {t.overview.activeDaysSuffix}
+            </span>
+          </div>
+          <h1 className="font-rond text-[32px] font-semibold leading-tight tracking-tight sm:text-[38px]">
+            {filter.range === '2026' ? t.overview.yearEnd2026HeroTitle : t.overview.heroTitle}
+          </h1>
+          <p className="mt-1 text-[14px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+            {isDemo ? t.overview.demoNotice : t.overview.localNotice}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {!appleMusicSnapshot ? (
+            <Link
+              href="/import#apple-music"
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
+              style={{
+                background: 'var(--surfaceContainerHigh)',
+                color: 'var(--onSurface)',
+              }}
+            >
+              <MusicNote size={17} />
+              <span>{t.appleMusic.connectQuickCta}</span>
+            </Link>
+          ) : null}
+
+          <Link
+            href="/import"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-[14px] font-semibold transition-transform active:scale-[0.97]"
+            style={{
+              background: 'var(--primary)',
+              color: 'var(--onPrimary)',
+            }}
+          >
+            <LibraryAdd size={18} />
+            <span>{isDemo ? t.overview.importCtaDemo : t.overview.importCtaAdd}</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* Filters */}
+      <section className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <ExpressiveChipRow
+          ariaLabel={t.overview.rangeAria}
+          options={rangeOptions}
+          value={filter.range}
+          onChange={setTimeRange}
+        />
+        <ExpressiveChipRow
+          ariaLabel={t.overview.sourceAria}
+          options={sourceOptions}
+          value={filter.source}
+          onChange={setSourceFilter}
+        />
+      </section>
+
+      {/* Yoin Activities Bento Grid */}
+      <section className="grid grid-cols-1 gap-3 md:grid-cols-12">
+        {/* Hero Card: Listening Time & Plays */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={YoinMotion.expressiveDefaultSpatial}
+          className="yoin-card-wash relative flex flex-col justify-between overflow-hidden rounded-[24px] p-5 md:col-span-6"
+          style={{ ['--card-pal' as string]: 'var(--primary)' }}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span
+                className="text-[12px] font-medium tracking-wide"
+                style={{ color: 'var(--onSurfaceVariant)' }}
+              >
+                {t.overview.totalListeningLabel}
+              </span>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="groove-score text-[46px] font-bold leading-none tracking-tight sm:text-[52px]">
+                  {report.totalHours}
+                </span>
+                <span className="text-[16px] font-medium" style={{ color: 'var(--primary)' }}>
+                  {t.overview.hoursUnit}
+                </span>
+              </div>
+              <div className="tabular-nums mt-1.5 text-[13px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {report.totalMinutes.toLocaleString()} {t.overview.minutesUnit} ·{' '}
+                {report.totalPlays.toLocaleString()} {t.overview.playsUnit}
+              </div>
+            </div>
+
+            <ShapeBadge shape="Cookie12Sided" size={62}>
+              <Insights size={26} />
+            </ShapeBadge>
+          </div>
+
+          <div
+            className="mt-5 grid grid-cols-3 gap-2 pt-3"
+            style={{ borderTop: '1px solid color-mix(in oklab, var(--outlineVariant) 55%, transparent)' }}
+          >
+            <div>
+              <div className="text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.dailyAvgLabel}
+              </div>
+              <div className="tabular-nums mt-0.5 text-[16px] font-semibold">{report.avgDailyMinutes}m</div>
+            </div>
+            <div>
+              <div className="text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.uniqueTracksLabel}
+              </div>
+              <div className="tabular-nums mt-0.5 text-[16px] font-semibold">{report.uniqueTracks}</div>
+            </div>
+            <div>
+              <div className="text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.discoveryRateLabel}
+              </div>
+              <div className="tabular-nums mt-0.5 text-[16px] font-semibold">{report.discoveryRatePercent}%</div>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Top Artist Card (click to shift global SPEC_2025 theme!) */}
+        <motion.button
+          type="button"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...YoinMotion.expressiveDefaultSpatial, delay: 0.04 }}
+          whileTap={{ scale: 0.985 }}
+          onClick={() => {
+            if (!topArtist) return;
+            focusDynamicEntity(customFocusLabel === topArtist.name ? null : topArtist.name);
+          }}
+          className="yoin-card-wash group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] p-5 text-left md:col-span-3"
+          style={{ ['--card-pal' as string]: topArtistPalette.pal }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.topArtistLabel}
+              </span>
+              <h2 className="font-rond mt-1 line-clamp-2 text-[22px] font-semibold leading-snug">
+                {topArtist ? topArtist.name : t.overview.noArtistFallback}
+              </h2>
+            </div>
+
+            <MaterialShape
+              shape={topArtist ? pickShapeForKey(topArtist.name) : 'Bun'}
+              size={52}
+              fill={topArtistPalette.pal}
+            >
+              <span style={{ color: 'var(--surface)' }}>
+                <Artist size={22} />
+              </span>
+            </MaterialShape>
+          </div>
+
+          <div className="mt-5 flex items-end justify-between gap-2">
+            <div>
+              <div className="tabular-nums text-[14px] font-semibold" style={{ color: topArtistPalette.acc }}>
+                {topArtist
+                  ? `${topArtist.totalMinutes} ${t.overview.minutesUnit} · ${topArtist.playCount} ${t.overview.playsUnit}`
+                  : '—'}
+              </div>
+              <div className="mt-0.5 flex items-center gap-1 text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                <Palette size={13} />
+                <span>
+                  {topArtist && customFocusLabel === topArtist.name
+                    ? t.overview.topArtistFocusedHint
+                    : t.overview.topArtistTapHint}
+                </span>
+              </div>
+            </div>
+            {topArtist && customFocusLabel === topArtist.name ? (
+              <span
+                className="flex h-6 w-6 items-center justify-center rounded-full"
+                style={{ background: 'var(--primary)', color: 'var(--onPrimary)' }}
+              >
+                <Check size={14} />
+              </span>
+            ) : null}
+          </div>
+        </motion.button>
+
+        {/* Listening Persona Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...YoinMotion.expressiveDefaultSpatial, delay: 0.08 }}
+          className="yoin-card-wash flex flex-col justify-between rounded-[24px] p-5 md:col-span-3"
+          style={{ ['--card-pal' as string]: 'var(--tertiary)' }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.personaLabel}
+              </span>
+              <h2 className="font-rond mt-1 text-[22px] font-semibold">{personaCopy.title}</h2>
+            </div>
+            <MaterialShape
+              shape={report.persona.badgeShape}
+              size={48}
+              fill="var(--tertiaryContainer)"
+            >
+              <span style={{ color: 'var(--onTertiaryContainer)' }}>
+                <Sparkle size={20} />
+              </span>
+            </MaterialShape>
+          </div>
+
+          <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--onSurfaceVariant)' }}>
+            {personaCopy.subtitle}
+          </p>
+
+          <div className="mt-4 flex items-center justify-between text-[12px]">
+            <span
+              className="tabular-nums rounded-full px-2.5 py-1 font-medium"
+              style={{
+                background: 'var(--surfaceContainerHigh)',
+                color: 'var(--onSurface)',
+              }}
+            >
+              {t.overview.streakPrefix} {report.longestStreakDays}
+              {t.overview.streakSuffix}
+            </span>
+            <span className="tabular-nums font-semibold" style={{ color: 'var(--tertiary)' }}>
+              {t.overview.lateNightPrefix} {report.lateNightRatioPercent}%
+            </span>
+          </div>
+        </motion.div>
+
+        {/* Bottom Highlight Strips (Yoin `act-strip`, height 44px, full pill) */}
+        <div className="flex flex-col gap-2.5 sm:flex-row md:col-span-12">
+          <div
+            className="flex h-11 flex-1 items-center justify-between gap-3 rounded-full px-4"
+            style={{ background: 'var(--surfaceContainerLow)' }}
+          >
+            <div className="flex min-w-0 items-center gap-2 text-[13px]">
+              <MusicNote size={16} style={{ color: 'var(--primary)' }} />
+              <span className="shrink-0" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.repeatChampionLabel}
+              </span>
+              <b className="truncate font-semibold">
+                {report.highlights.repeatChampion
+                  ? `${report.highlights.repeatChampion.trackName} — ${report.highlights.repeatChampion.artistName}`
+                  : t.overview.emptyValue}
+              </b>
+            </div>
+            <span className="tabular-nums shrink-0 text-[12px] font-semibold" style={{ color: 'var(--primary)' }}>
+              {report.highlights.repeatChampion
+                ? `${report.highlights.repeatChampion.playCount} ${t.overview.playsUnit}`
+                : ''}
+            </span>
+          </div>
+
+          <div
+            className="flex h-11 flex-1 items-center justify-between gap-3 rounded-full px-4"
+            style={{ background: 'var(--surfaceContainerLow)' }}
+          >
+            <div className="flex min-w-0 items-center gap-2 text-[13px]">
+              <History size={16} style={{ color: 'var(--tertiary)' }} />
+              <span className="shrink-0" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.overview.mostIntenseDayLabel}
+              </span>
+              <b className="tabular-nums truncate font-semibold">
+                {report.highlights.mostIntenseDay ? report.highlights.mostIntenseDay.date : t.overview.emptyValue}
+              </b>
+            </div>
+            <span className="tabular-nums shrink-0 text-[12px] font-semibold" style={{ color: 'var(--tertiary)' }}>
+              {report.highlights.mostIntenseDay
+                ? `${report.highlights.mostIntenseDay.minutes} ${t.overview.minutesUnit} · ${report.highlights.mostIntenseDay.plays} ${t.overview.playsUnit}`
+                : ''}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Live Apple Music Heavy Rotation Shelf (shown after MusicKit authorization) */}
+      {appleMusicSnapshot && appleMusicSnapshot.heavyRotation.length > 0 ? (
+        <section
+          className="rounded-[24px] p-5"
+          style={{ background: 'var(--surfaceContainerLow)' }}
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-rond text-[18px] font-semibold">{t.appleMusic.overviewShelfTitle}</h3>
+              <p className="text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {t.appleMusic.overviewShelfSubtitle}
+              </p>
+            </div>
+            <Link
+              href="/import#apple-music"
+              className="inline-flex items-center gap-1 text-[13px] font-medium"
+              style={{ color: 'var(--primary)' }}
+            >
+              <span>{t.appleMusic.manageLink}</span>
+              <ChevronRight size={16} />
+            </Link>
+          </div>
+          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+            {appleMusicSnapshot.heavyRotation.map((item) => {
+              const focused = customFocusLabel === item.name;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => focusDynamicEntity(focused ? null : item.name, item.bgColor ?? undefined)}
+                  className="w-[116px] shrink-0 cursor-pointer text-left transition-transform active:scale-[0.97]"
+                >
+                  <div
+                    className="relative h-[116px] w-[116px] overflow-hidden rounded-[12px]"
+                    style={{
+                      background: item.bgColor ?? 'var(--surfaceContainerHigh)',
+                      outline: focused ? '2px solid var(--primary)' : 'none',
+                    }}
+                  >
+                    {item.artworkUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.artworkUrl} alt={item.name} className="h-full w-full object-cover" />
+                    ) : null}
+                  </div>
+                  <div className="mt-1.5 truncate text-[13px] font-semibold">{item.name}</div>
+                  <div className="truncate text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                    {item.artistName}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Expressive Data Visualizations */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Monthly Trend Pill Chart */}
+        <div
+          className="rounded-[24px] p-5 lg:col-span-7"
+          style={{ background: 'var(--surfaceContainerLow)' }}
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-rond text-[18px] font-semibold">{t.overview.monthlyTrendTitle}</h3>
+              <p className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {activeMonth
+                  ? `${activeMonth.monthKey} · ${activeMonth.totalMinutes} ${t.overview.minutesUnit} · ${activeMonth.playCount} ${t.overview.playsUnit} · ${activeMonth.uniqueArtists} ${t.overview.artistsUnit}`
+                  : t.overview.noMonthlyData}
+              </p>
+            </div>
+
+            <div
+              className="inline-flex rounded-full p-1 text-[12px] font-medium"
+              style={{ background: 'var(--surfaceContainerHigh)' }}
+            >
+              {(['minutes', 'plays'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setTrendMetric(m)}
+                  className="cursor-pointer rounded-full px-3 py-1 transition-colors"
+                  style={{
+                    background: trendMetric === m ? 'var(--primary)' : 'transparent',
+                    color: trendMetric === m ? 'var(--onPrimary)' : 'var(--onSurfaceVariant)',
+                  }}
+                >
+                  {m === 'minutes' ? t.overview.metricMinutes : t.overview.metricPlays}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {report.monthlyTrend.length > 0 ? (
+            <div className="flex h-48 items-end gap-2 pt-4">
+              {report.monthlyTrend.map((m, idx) => {
+                const value = trendMetric === 'minutes' ? m.totalMinutes : m.playCount;
+                const heightPct = Math.max(8, Math.round((value / maxMonthlyVal) * 100));
+                const isActive =
+                  hoveredMonthIdx !== null
+                    ? hoveredMonthIdx === idx
+                    : idx === report.monthlyTrend.length - 1;
+                return (
+                  <button
+                    key={m.monthKey}
+                    type="button"
+                    onMouseEnter={() => setHoveredMonthIdx(idx)}
+                    onFocus={() => setHoveredMonthIdx(idx)}
+                    onClick={() => setHoveredMonthIdx(idx)}
+                    className="group flex h-full flex-1 cursor-pointer flex-col items-center justify-end gap-2"
+                  >
+                    <motion.div
+                      initial={{ scaleY: 0 }}
+                      animate={{ scaleY: 1 }}
+                      transition={{ ...YoinMotion.expressiveDefaultSpatial, delay: Math.min(idx * 0.02, 0.25) }}
+                      className="w-full max-w-[30px] origin-bottom rounded-full transition-colors"
+                      style={{
+                        height: `${heightPct}%`,
+                        background: isActive ? 'var(--primary)' : 'var(--primaryContainer)',
+                        opacity: isActive ? 1 : 0.45,
+                      }}
+                    />
+                    <span
+                      className="tabular-nums text-[11px]"
+                      style={{
+                        color: isActive ? 'var(--onSurface)' : 'var(--onSurfaceVariant)',
+                        fontWeight: isActive ? 600 : 400,
+                      }}
+                    >
+                      {formatMonthLabel(m.monthKey, locale)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex h-48 items-center justify-center text-[13px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+              {t.overview.filteredEmpty}
+            </div>
+          )}
+        </div>
+
+        {/* 24h Circadian Listening Rhythm */}
+        <div
+          className="rounded-[24px] p-5 lg:col-span-5"
+          style={{ background: 'var(--surfaceContainerLow)' }}
+        >
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <div>
+              <h3 className="font-rond text-[18px] font-semibold">{t.overview.rhythmTitle}</h3>
+              <p className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {activeHourBucket
+                  ? `${activeHourBucket.label} · ${activeHourBucket.totalMinutes} ${t.overview.minutesUnit} · ${activeHourBucket.playCount} ${t.overview.playsUnit}`
+                  : `${t.overview.peakLabel} ${report.highlights.peakHourLabel}`}
+              </p>
+            </div>
+            <span
+              className="tabular-nums rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              style={{
+                background: 'var(--tertiaryContainer)',
+                color: 'var(--onTertiaryContainer)',
+              }}
+            >
+              {t.overview.peakLabel} {report.highlights.peakHourLabel}
+            </span>
+          </div>
+
+          <div className="flex h-40 items-end gap-1 pt-2">
+            {report.hourlyDistribution.map((bucket) => {
+              const pct = Math.max(6, Math.round((bucket.totalMinutes / maxHourlyMins) * 100));
+              const isPeak = bucket.hour === report.highlights.peakHour;
+              const isSelected = hoveredHour === bucket.hour;
+              const isLateNight = bucket.hour >= 23 || bucket.hour < 4;
+              return (
+                <button
+                  key={bucket.hour}
+                  type="button"
+                  onMouseEnter={() => setHoveredHour(bucket.hour)}
+                  onFocus={() => setHoveredHour(bucket.hour)}
+                  onClick={() => setHoveredHour(bucket.hour)}
+                  aria-label={`${bucket.label} ${bucket.totalMinutes} ${t.overview.minutesUnit}`}
+                  className="flex h-full flex-1 cursor-pointer flex-col items-center justify-end"
+                >
+                  <div
+                    className="w-full rounded-full transition-all duration-200"
+                    style={{
+                      height: `${pct}%`,
+                      background: isSelected
+                        ? 'var(--primary)'
+                        : isPeak
+                          ? 'var(--vivid)'
+                          : isLateNight
+                            ? 'var(--tertiary)'
+                            : 'var(--surfaceContainerHighest)',
+                      opacity: isSelected || isPeak ? 1 : isLateNight ? 0.75 : 0.85,
+                    }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <div className="tabular-nums mt-2 flex justify-between text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+            <span>00:00</span>
+            <span>06:00</span>
+            <span>12:00</span>
+            <span>18:00</span>
+            <span>23:00</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Top 5 Previews & Platform Breakdown */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Top 5 Artists */}
+        <div
+          className="rounded-[24px] p-5 lg:col-span-5"
+          style={{ background: 'var(--surfaceContainerLow)' }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="font-rond text-[18px] font-semibold">{t.overview.topArtistsHeading}</h3>
+            <Link
+              href="/rankings?tab=artists"
+              className="inline-flex items-center gap-1 text-[13px] font-medium"
+              style={{ color: 'var(--primary)' }}
+            >
+              <span>{t.overview.allRankingsLink}</span>
+              <ChevronRight size={16} />
+            </Link>
+          </div>
+          <div className="space-y-2">
+            {report.topArtists.slice(0, 5).map((artist, idx) => {
+              const pal = cardPaletteForKey(artist.name, dark);
+              return (
+                <div
+                  key={artist.key}
+                  className="flex items-center gap-3 rounded-[16px] p-2.5"
+                  style={{ background: 'var(--surfaceContainer)' }}
+                >
+                  <span className="groove-score w-6 text-center text-[15px] font-bold" style={{ color: pal.acc }}>
+                    {idx + 1}
+                  </span>
+                  <MaterialShape shape={pickShapeForKey(artist.name)} size={36} fill={pal.pal}>
+                    <span className="text-[12px] font-bold" style={{ color: 'var(--surface)' }}>
+                      {artist.name.slice(0, 1)}
+                    </span>
+                  </MaterialShape>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-semibold">{artist.name}</div>
+                    <div className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                      {artist.totalMinutes} {t.overview.minutesUnit} · {artist.playCount} {t.overview.playsUnit}
+                    </div>
+                  </div>
+                  <span className="tabular-nums text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
+                    {artist.sharePercent}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Top 5 Tracks */}
+        <div
+          className="rounded-[24px] p-5 lg:col-span-4"
+          style={{ background: 'var(--surfaceContainerLow)' }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="font-rond text-[18px] font-semibold">{t.overview.topTracksHeading}</h3>
+            <Link
+              href="/rankings?tab=tracks"
+              className="inline-flex items-center gap-1 text-[13px] font-medium"
+              style={{ color: 'var(--primary)' }}
+            >
+              <span>{t.overview.viewDetailsLink}</span>
+              <ChevronRight size={16} />
+            </Link>
+          </div>
+          <div className="space-y-2">
+            {report.topTracks.slice(0, 5).map((track, idx) => (
+              <div
+                key={track.key}
+                className="flex items-center gap-3 rounded-[16px] p-2.5"
+                style={{ background: 'var(--surfaceContainer)' }}
+              >
+                <span
+                  className="groove-score flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
+                  style={{
+                    background: idx === 0 ? 'var(--primary)' : 'var(--surfaceContainerHigh)',
+                    color: idx === 0 ? 'var(--onPrimary)' : 'var(--onSurfaceVariant)',
+                  }}
+                >
+                  {idx + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14px] font-semibold">{track.name}</div>
+                  <div className="truncate text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                    {track.subtitle}
+                  </div>
+                </div>
+                <div className="tabular-nums text-right text-[12px]">
+                  <div className="font-semibold">
+                    {track.playCount} {t.overview.playsUnit}
+                  </div>
+                  <div style={{ color: 'var(--onSurfaceVariant)' }}>{track.totalMinutes}m</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Source Distribution (Harmonized Service Hues) */}
+        <div
+          className="flex flex-col justify-between rounded-[24px] p-5 lg:col-span-3"
+          style={{ background: 'var(--surfaceContainerLow)' }}
+        >
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-rond text-[18px] font-semibold">{t.overview.sourceBreakdownHeading}</h3>
+              <Trophy size={18} style={{ color: 'var(--primary)' }} />
+            </div>
+
+            <div className="space-y-3">
+              {report.sourceBreakdown.map((item) => {
+                const st = getServiceTone(item.source, activeSeed.h, dark);
+                return (
+                  <div key={item.source} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="font-medium">{getServiceLabel(item.source, locale)}</span>
+                      <span className="tabular-nums" style={{ color: 'var(--onSurfaceVariant)' }}>
+                        {item.sharePercent}% · {item.totalMinutes}m
+                      </span>
+                    </div>
+                    <div
+                      className="h-2.5 w-full overflow-hidden rounded-full"
+                      style={{ background: 'var(--surfaceContainerHighest)' }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.max(4, item.sharePercent)}%`,
+                          background: st.accent,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            className="mt-5 rounded-[16px] p-3 text-[12px]"
+            style={{ background: 'var(--surfaceContainer)', color: 'var(--onSurfaceVariant)' }}
+          >
+            {t.overview.sourceBreakdownNote}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
