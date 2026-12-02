@@ -51,31 +51,13 @@ const STORAGE_KEY_APPLE_LIVE = 'musicreport_apple_live_v1';
 const DEMO_RECORDS = buildDemoRecords();
 const DEMO_SOURCES: ImportedSourceMeta[] = [
   {
-    id: 'demo_spotify',
-    fileName: 'Spotify 示例听歌历史',
-    source: 'spotify',
-    detectedFormatLabel: '内置演示数据集',
-    recordCount: DEMO_RECORDS.filter((r) => r.source === 'spotify').length,
-    skippedRows: 0,
-    importedAt: Date.UTC(2026, 11, 1),
-  },
-  {
     id: 'demo_apple_music',
-    fileName: 'Apple Music 示例活动记录',
+    fileName: 'Apple Music Replay 2026 听歌统计',
     source: 'apple_music',
-    detectedFormatLabel: '内置演示数据集',
-    recordCount: DEMO_RECORDS.filter((r) => r.source === 'apple_music').length,
+    detectedFormatLabel: 'Apple Music Replay 2026 整理数据集',
+    recordCount: DEMO_RECORDS.length,
     skippedRows: 0,
-    importedAt: Date.UTC(2026, 11, 1),
-  },
-  {
-    id: 'demo_netease',
-    fileName: '网易云音乐示例导出',
-    source: 'netease',
-    detectedFormatLabel: '内置演示数据集',
-    recordCount: DEMO_RECORDS.filter((r) => r.source === 'netease').length,
-    skippedRows: 0,
-    importedAt: Date.UTC(2026, 11, 1),
+    importedAt: Date.UTC(2026, 11, 2),
   },
 ];
 

@@ -25,6 +25,7 @@ import { YoinMotion } from '@/design/motion';
 import { cardPaletteForKey, getServiceTone } from '@/design/palette';
 import { pickShapeForKey } from '@/design/shapes';
 import { formatMonthLabel, getPersonaCopy, getServiceLabel } from '@/lib/i18n/dictionaries';
+import { DEMO_REPLAY_SUMMARY } from '@/lib/music/demoData';
 import type { MusicSource, TimeRangeFilter } from '@/lib/music/types';
 
 export default function OverviewPage() {
@@ -740,6 +741,174 @@ export default function OverviewPage() {
           </div>
         </div>
       </section>
+
+      {/* Apple Music Replay 2026 Highlights (Genres, 2026 vs 2025, Monthly Champions) */}
+      {isDemo && (filter.source === 'all' || filter.source === 'apple_music') ? (
+        <section className="space-y-4">
+          <div>
+            <h2 className="font-rond text-[22px] font-semibold tracking-tight">
+              {t.overview.replay2026.sectionTitle}
+            </h2>
+            <p className="text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+              {t.overview.replay2026.sectionSubtitle}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Top 5 Genres of 2026 */}
+            <div
+              className="yoin-card-wash rounded-[24px] p-5 lg:col-span-4"
+              style={{ ['--card-pal' as string]: 'var(--primary)' }}
+            >
+              <h3 className="font-rond mb-3 text-[18px] font-semibold">
+                {t.overview.replay2026.genresTitle}
+              </h3>
+              <div className="space-y-2">
+                {DEMO_REPLAY_SUMMARY.topGenres.map((genre, idx) => (
+                  <div
+                    key={genre}
+                    className="flex items-center gap-3 rounded-[14px] px-3.5 py-2.5"
+                    style={{ background: 'var(--surfaceContainer)' }}
+                  >
+                    <span
+                      className="groove-score flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold"
+                      style={{
+                        background: idx === 0 ? 'var(--primary)' : 'var(--surfaceContainerHigh)',
+                        color: idx === 0 ? 'var(--onPrimary)' : 'var(--onSurfaceVariant)',
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="font-rond text-[15px] font-semibold">{genre}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Remember Last Year? (2026 vs 2025 Comparison) */}
+            <div
+              className="rounded-[24px] p-5 lg:col-span-8"
+              style={{ background: 'var(--surfaceContainerLow)' }}
+            >
+              <h3 className="font-rond mb-3 text-[18px] font-semibold">
+                {t.overview.replay2026.comparisonTitle}
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {DEMO_REPLAY_SUMMARY.yearComparison.map((item) => {
+                  const label =
+                    item.kind === 'artist'
+                      ? t.overview.replay2026.comparisonArtistLabel
+                      : item.kind === 'song'
+                        ? t.overview.replay2026.comparisonSongLabel
+                        : t.overview.replay2026.comparisonAlbumLabel;
+                  const formatVal = (val: number, unit: 'minutes' | 'plays') =>
+                    `${val.toLocaleString()} ${unit === 'minutes' ? t.overview.minutesUnit : t.overview.playsUnit}`;
+
+                  return (
+                    <div
+                      key={item.kind}
+                      className="flex flex-col justify-between gap-3 rounded-[18px] p-4"
+                      style={{ background: 'var(--surfaceContainer)' }}
+                    >
+                      <span className="text-[11px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
+                        {label}
+                      </span>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold" style={{ color: 'var(--primary)' }}>
+                            2026
+                          </span>
+                          <span className="tabular-nums font-semibold" style={{ color: 'var(--primary)' }}>
+                            {formatVal(item.y2026.value, item.y2026.unit)}
+                          </span>
+                        </div>
+                        <div className="truncate text-[15px] font-semibold">{item.y2026.title}</div>
+                        {item.y2026.subtitle !== '2026' ? (
+                          <div className="truncate text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                            {item.y2026.subtitle}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div
+                        className="space-y-1 pt-2.5"
+                        style={{
+                          borderTop: '1px solid color-mix(in oklab, var(--outlineVariant) 55%, transparent)',
+                        }}
+                      >
+                        <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                          <span>2025</span>
+                          <span className="tabular-nums">{formatVal(item.y2025.value, item.y2025.unit)}</span>
+                        </div>
+                        <div className="truncate text-[13px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
+                          {item.y2025.title}
+                        </div>
+                        {item.y2025.subtitle !== '2025' ? (
+                          <div className="truncate text-[11px] opacity-75" style={{ color: 'var(--onSurfaceVariant)' }}>
+                            {item.y2025.subtitle}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Monthly #1 Champions (Jan – Nov 2026) */}
+          <div
+            className="rounded-[24px] p-5"
+            style={{ background: 'var(--surfaceContainerLow)' }}
+          >
+            <h3 className="font-rond mb-3 text-[18px] font-semibold">
+              {t.overview.replay2026.monthlyChampionsTitle}
+            </h3>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {DEMO_REPLAY_SUMMARY.monthlyChampions.map((m) => (
+                <div
+                  key={m.monthKey}
+                  className="rounded-[16px] p-3.5"
+                  style={{ background: 'var(--surfaceContainer)' }}
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
+                    >
+                      {formatMonthLabel(m.monthKey, locale)}
+                    </span>
+                    <span className="tabular-nums text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                      {m.monthKey}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 text-[12px]">
+                    <div>
+                      <span className="opacity-70" style={{ color: 'var(--onSurfaceVariant)' }}>
+                        {t.overview.replay2026.monthlyArtistLabel}:{' '}
+                      </span>
+                      <span className="font-semibold">{m.topArtist}</span>
+                    </div>
+                    <div className="truncate">
+                      <span className="opacity-70" style={{ color: 'var(--onSurfaceVariant)' }}>
+                        {t.overview.replay2026.monthlySongLabel}:{' '}
+                      </span>
+                      <span className="font-medium">{m.topSong.trackName}</span>
+                    </div>
+                    <div className="truncate">
+                      <span className="opacity-70" style={{ color: 'var(--onSurfaceVariant)' }}>
+                        {t.overview.replay2026.monthlyAlbumLabel}:{' '}
+                      </span>
+                      <span className="font-medium">{m.topAlbum.albumName}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

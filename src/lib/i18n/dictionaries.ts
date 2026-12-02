@@ -94,6 +94,19 @@ export interface Dictionary {
     viewDetailsLink: string;
     sourceBreakdownHeading: string;
     sourceBreakdownNote: string;
+    replay2026: {
+      sectionTitle: string;
+      sectionSubtitle: string;
+      genresTitle: string;
+      comparisonTitle: string;
+      comparisonArtistLabel: string;
+      comparisonSongLabel: string;
+      comparisonAlbumLabel: string;
+      monthlyChampionsTitle: string;
+      monthlyArtistLabel: string;
+      monthlySongLabel: string;
+      monthlyAlbumLabel: string;
+    };
   };
   rankings: {
     heading: string;
@@ -281,7 +294,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       heroTitle: '你的声音余韻',
       yearEnd2026HeroTitle: '2026 年终听歌总结',
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
-      demoNotice: '当前展示内置双语演示听歌库；点击「导入数据」即可解析你的 Spotify / Apple Music / 网易云历史记录。',
+      demoNotice: '当前已载入你的 Apple Music Replay 2026 真实听歌数据（Top 20 艺人、Top 100 单曲、流派与月度冠军）；待官方 Play Activity CSV 到达后可在「导入数据」一键替换为逐条完整流水。',
       localNotice: '以下报告全部基于你导入的本地历史文件在浏览器端即时生成，数据不上传服务器。',
       importCtaDemo: '导入我的数据',
       importCtaAdd: '继续追加导入',
@@ -327,6 +340,19 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       viewDetailsLink: '查看详情',
       sourceBreakdownHeading: '音源分布',
       sourceBreakdownNote: '支持同屏合并多个平台导出包，自动按固定色相家族与动态壁纸色协调区分。',
+      replay2026: {
+        sectionTitle: 'Apple Music Replay 2026 专属洞察',
+        sectionSubtitle: '基于你提供的 2026 Replay 年度统计整理（流派分布、2026 vs 2025 对比、1–11 月度冠军）',
+        genresTitle: '2026 最爱曲风 Top 5',
+        comparisonTitle: '2026 vs 2025 年度对比',
+        comparisonArtistLabel: '年度艺人对比',
+        comparisonSongLabel: '年度单曲对比',
+        comparisonAlbumLabel: '年度专辑对比',
+        monthlyChampionsTitle: '1–11 月月度冠军一览',
+        monthlyArtistLabel: '月度艺人',
+        monthlySongLabel: '月度单曲',
+        monthlyAlbumLabel: '月度专辑',
+      },
     },
     rankings: {
       heading: '深度排行',
@@ -520,7 +546,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       heroTitle: 'Your Sonic Afterglow',
       yearEnd2026HeroTitle: '2026 Year-End Summary',
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
-      demoNotice: 'Showing the built-in bilingual demo library. Open Import to parse your Spotify, Apple Music, or NetEase history locally.',
+      demoNotice: 'Showing your Apple Music Replay 2026 listening summary (Top 20 Artists, Top 100 Songs, Genres & Monthly #1s). Once your Play Activity CSV arrives, import it to replace with exact play-by-play timestamps.',
       localNotice: 'Everything below is computed locally in your browser from your imported history—nothing is uploaded.',
       importCtaDemo: 'Import My Data',
       importCtaAdd: 'Add More Files',
@@ -566,6 +592,19 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       viewDetailsLink: 'Explore',
       sourceBreakdownHeading: 'Source Breakdown',
       sourceBreakdownNote: 'Merge exports across platforms; each service keeps a fixed harmonized hue family.',
+      replay2026: {
+        sectionTitle: 'Apple Music Replay 2026 Highlights',
+        sectionSubtitle: 'Curated from your 2026 Replay snapshots (Top Genres, 2026 vs 2025 Comparison, Jan–Nov Monthly #1s)',
+        genresTitle: 'Top 5 Genres of 2026',
+        comparisonTitle: 'Remember Last Year? (2026 vs 2025)',
+        comparisonArtistLabel: 'Top Artist',
+        comparisonSongLabel: 'Top Song',
+        comparisonAlbumLabel: 'Top Album',
+        monthlyChampionsTitle: 'Monthly #1 Champions (Jan – Nov 2026)',
+        monthlyArtistLabel: 'Artist',
+        monthlySongLabel: 'Song',
+        monthlyAlbumLabel: 'Album',
+      },
     },
     rankings: {
       heading: 'Deep Rankings',
@@ -771,7 +810,10 @@ export function localizeDemoSourceMeta(
     return { fileName: 'Spotify Sample Listening History', detectedFormatLabel: 'Built-in Demo Dataset' };
   }
   if (id === 'demo_apple_music') {
-    return { fileName: 'Apple Music Sample Play Activity', detectedFormatLabel: 'Built-in Demo Dataset' };
+    return {
+      fileName: 'Apple Music Replay 2026 Summary',
+      detectedFormatLabel: 'Curated Replay 2026 Dataset',
+    };
   }
   if (id === 'demo_netease') {
     return { fileName: 'NetEase Cloud Sample Export', detectedFormatLabel: 'Built-in Demo Dataset' };
