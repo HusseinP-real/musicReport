@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'motion/react';
 import {
   Check,
@@ -39,7 +40,6 @@ import {
   syncNeteaseLive,
   type NeteaseStatusResponse,
 } from '@/lib/netease/client';
-import { buildNeteasePreviewSnapshot } from '@/lib/netease/preview';
 import type { NeteaseLoginMethod, NeteaseRankType } from '@/lib/netease/types';
 
 const COUNTRY_CODES = ['+86', '+61', '+852', '+886', '+81', '+1'] as const;
@@ -49,7 +49,6 @@ export function NeteaseConnectCard() {
   const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
   const {
     neteaseSnapshot,
-    saveNeteaseSnapshot,
     applyNeteaseSync,
     disconnectNetease,
   } = useMusicReport();
@@ -58,7 +57,8 @@ export function NeteaseConnectCard() {
   const [loginMethod, setLoginMethod] = useState<NeteaseLoginMethod>(
     neteaseSnapshot?.loginMethod ?? 'qr'
   );
-  const [rankType, setRankType] = useState<NeteaseRankType>(neteaseSnapshot?.rankType ?? 'week');
+  const [rankType, setRankType] = useState<NeteaseRankType>(neteaseSnapshot?.rankType ?? 'all');
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
 
   // QR state
   const [qrGenerated, setQrGenerated] = useState(false);
@@ -133,17 +133,23 @@ export function NeteaseConnectCard() {
       method: NeteaseLoginMethod;
       uid?: string;
       cookie?: string;
+      explicitSessionToken?: string | null;
     }) => {
       setSyncing(true);
       setFeedback(null);
       try {
-        const { snapshot, records } = await syncNeteaseLive({
+        const res = await syncNeteaseLive({
           rankType: options.rank,
           loginMethod: options.method,
           uid: options.uid,
           cookie: options.cookie,
+          sessionToken: options.explicitSessionToken ?? sessionToken ?? undefined,
         });
-        const { addedCount } = applyNeteaseSync(snapshot, records);
+        if (res.sessionToken) {
+          setSessionToken(res.sessionToken);
+        }
+        setRankType(res.snapshot.rankType);
+        const { addedCount } = applyNeteaseSync(res.snapshot, res.records);
         setStatus((prev) => (prev ? { ...prev, hasSession: true } : prev));
         triggerHaptic('success', { force: true });
         setFeedback({
@@ -160,7 +166,7 @@ export function NeteaseConnectCard() {
         setSyncing(false);
       }
     },
-    [applyNeteaseSync, t.netease.syncedOkPrefix, t.netease.syncedOkSuffix]
+    [applyNeteaseSync, sessionToken, t.netease.syncedOkPrefix, t.netease.syncedOkSuffix]
   );
 
   useEffect(() => {
@@ -177,13 +183,20 @@ export function NeteaseConnectCard() {
       void checkNeteaseQr(qrKey)
         .then((res) => {
           if (res.authorized) {
+            if (res.sessionToken) {
+              setSessionToken(res.sessionToken);
+            }
             setQrGenerated(false);
             setQrKey(null);
             setQrImgUrl(null);
             setQrSecondsLeft(0);
             setQrScanned(false);
             setQrScannedNickname(null);
-            void runLiveSync({ rank: rankType, method: 'qr' });
+            void runLiveSync({
+              rank: rankType,
+              method: 'qr',
+              explicitSessionToken: res.sessionToken,
+            });
           } else if (res.scanned) {
             setQrScanned(true);
             if (res.nickname) setQrScannedNickname(res.nickname);
@@ -211,20 +224,6 @@ export function NeteaseConnectCard() {
     await requestNewQr();
   };
 
-  const handleSimulateQrScan = () => {
-    triggerHaptic('success', { force: true });
-    saveNeteaseSnapshot(
-      buildNeteasePreviewSnapshot({
-        rankType,
-        loginMethod: 'qr',
-      })
-    );
-    setQrGenerated(false);
-    setQrSecondsLeft(0);
-    setQrScanned(false);
-    setFeedback({ kind: 'ok', text: t.netease.previewSyncedToast });
-  };
-
   const handleSendSmsCode = async () => {
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 6) {
@@ -238,7 +237,7 @@ export function NeteaseConnectCard() {
     try {
       await sendNeteaseSmsCode(digits, countryCode.replace('+', ''));
       setSmsCooldown(60);
-      setFeedback({ kind: 'ok', text: t.netease.codeSentNotice });
+      setFeedback({ kind: 'info', text: t.netease.codeSentNotice });
     } catch (err) {
       triggerHaptic('error', { force: true });
       setFeedback({
@@ -265,10 +264,14 @@ export function NeteaseConnectCard() {
         smsCode.trim(),
         countryCode.replace('+', '')
       );
+      if (res.sessionToken) {
+        setSessionToken(res.sessionToken);
+      }
       await runLiveSync({
         rank: rankType,
         method: 'phone',
         uid: res.uid,
+        explicitSessionToken: res.sessionToken,
       });
     } catch (err) {
       triggerHaptic('error', { force: true });
@@ -282,7 +285,7 @@ export function NeteaseConnectCard() {
 
   const handleCookieLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uidInput.trim() && !cookieInput.trim() && !status?.hasSession) {
+    if (!uidInput.trim() && !cookieInput.trim() && !status?.hasSession && !sessionToken) {
       triggerHaptic('error', { force: true });
       setFeedback({ kind: 'err', text: t.netease.uidOrCookieRequiredErr });
       return;
@@ -296,34 +299,8 @@ export function NeteaseConnectCard() {
     });
   };
 
-  const handlePreview = () => {
-    triggerHaptic('success', { force: true });
-    saveNeteaseSnapshot(
-      buildNeteasePreviewSnapshot({
-        rankType,
-        loginMethod,
-        uid: uidInput.trim() || undefined,
-      })
-    );
-    setFeedback({ kind: 'ok', text: t.netease.previewSyncedToast });
-  };
-
   const handleSyncNow = async () => {
     if (!neteaseSnapshot) return;
-    if (neteaseSnapshot.isPreview) {
-      triggerHaptic('success', { force: true });
-      saveNeteaseSnapshot(
-        buildNeteasePreviewSnapshot({
-          rankType: neteaseSnapshot.rankType,
-          loginMethod: neteaseSnapshot.loginMethod,
-          uid: neteaseSnapshot.uid,
-          nickname: neteaseSnapshot.nickname,
-        })
-      );
-      setFeedback({ kind: 'ok', text: t.netease.previewSyncedToast });
-      return;
-    }
-
     triggerHaptic('medium');
     await runLiveSync({
       rank: neteaseSnapshot.rankType,
@@ -337,6 +314,7 @@ export function NeteaseConnectCard() {
     triggerHaptic('heavy');
     await logoutNeteaseSession();
     setStatus((prev) => (prev ? { ...prev, hasSession: false } : prev));
+    setSessionToken(null);
     setQrGenerated(false);
     setQrKey(null);
     setQrImgUrl(null);
@@ -350,17 +328,6 @@ export function NeteaseConnectCard() {
   const handleRankTypeChange = (nextRank: NeteaseRankType) => {
     triggerHaptic('selection');
     setRankType(nextRank);
-    if (neteaseSnapshot?.isPreview) {
-      saveNeteaseSnapshot(
-        buildNeteasePreviewSnapshot({
-          rankType: nextRank,
-          loginMethod: neteaseSnapshot.loginMethod,
-          uid: neteaseSnapshot.uid,
-          nickname: neteaseSnapshot.nickname,
-        })
-      );
-      return;
-    }
     if (neteaseSnapshot) {
       void runLiveSync({
         rank: nextRank,
@@ -380,20 +347,22 @@ export function NeteaseConnectCard() {
       })
     : null;
 
-  const badgeLabel = neteaseSnapshot?.isPreview
-    ? t.netease.previewBadge
-    : neteaseSnapshot
-      ? t.netease.connectedBadge
-      : qrScanned
-        ? t.netease.qrScannedBadge
-        : qrGenerated && qrSecondsLeft > 0
-          ? t.netease.qrWaitingBadge
-          : status?.hasSession
-            ? t.netease.sessionReadyBadge
-            : t.netease.directUidReadyBadge;
+  const badgeLabel = neteaseSnapshot
+    ? t.netease.connectedBadge
+    : qrScanned
+      ? t.netease.qrScannedBadge
+      : qrGenerated && qrSecondsLeft > 0
+        ? t.netease.qrWaitingBadge
+        : status?.hasSession || sessionToken
+          ? t.netease.sessionReadyBadge
+          : t.netease.directUidReadyBadge;
 
   const badgeHighlighted = Boolean(
-    neteaseSnapshot || qrScanned || (qrGenerated && qrSecondsLeft > 0) || status?.hasSession
+    neteaseSnapshot ||
+      qrScanned ||
+      (qrGenerated && qrSecondsLeft > 0) ||
+      status?.hasSession ||
+      sessionToken
   );
 
   return (
@@ -472,54 +441,37 @@ export function NeteaseConnectCard() {
         </div>
 
         {/* Top Header Actions */}
-        <div className="flex w-full flex-wrap items-center gap-2 self-start sm:w-auto sm:self-center">
-          {neteaseSnapshot ? (
-            <>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={YoinMotion.expressiveFastSpatial}
-                disabled={syncing}
-                onClick={handleSyncNow}
-                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:opacity-60 sm:flex-initial"
-                style={{
-                  background: tone.accent,
-                  color: tone.onAccent,
-                }}
-              >
-                <Refresh size={18} className={syncing ? 'animate-spin' : ''} />
-                <span>{t.netease.syncNowBtn}</span>
-              </motion.button>
-              <button
-                type="button"
-                onClick={handleDisconnect}
-                className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium"
-                style={{
-                  background: 'var(--surfaceContainerHigh)',
-                  color: 'var(--onSurfaceVariant)',
-                }}
-              >
-                <Logout size={16} />
-                <span>{t.netease.disconnectBtn}</span>
-              </button>
-            </>
-          ) : (
+        {neteaseSnapshot ? (
+          <div className="flex w-full flex-wrap items-center gap-2 self-start sm:w-auto sm:self-center">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               transition={YoinMotion.expressiveFastSpatial}
-              onClick={handlePreview}
-              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold sm:w-auto"
+              disabled={syncing}
+              onClick={handleSyncNow}
+              className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:opacity-60 sm:flex-initial"
               style={{
-                background: tone.container,
-                color: tone.onContainer,
+                background: tone.accent,
+                color: tone.onAccent,
               }}
             >
-              <Sparkle size={16} />
-              <span>{t.netease.previewBtn}</span>
+              <Refresh size={18} className={syncing ? 'animate-spin' : ''} />
+              <span>{t.netease.syncNowBtn}</span>
             </motion.button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={handleDisconnect}
+              className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium"
+              style={{
+                background: 'var(--surfaceContainerHigh)',
+                color: 'var(--onSurfaceVariant)',
+              }}
+            >
+              <Logout size={16} />
+              <span>{t.netease.disconnectBtn}</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* Unconnected 3-Tab Sign-In Panel */}
@@ -577,7 +529,7 @@ export function NeteaseConnectCard() {
                   border: '1px solid var(--outlineVariant)',
                 }}
               >
-                {qrLoading ? (
+                {qrLoading || syncing ? (
                   <div className="flex flex-col items-center gap-2 text-center" style={{ color: '#141418' }}>
                     <Refresh size={26} className="animate-spin" style={{ color: tone.accent }} />
                     <span className="text-[11px] font-medium">{t.netease.qrLoadingLabel}</span>
@@ -646,15 +598,6 @@ export function NeteaseConnectCard() {
                   >
                     <Refresh size={15} className={qrLoading ? 'animate-spin' : ''} />
                     <span>{qrGenerated ? t.netease.qrRefreshBtn : t.netease.qrGenerateBtn}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSimulateQrScan}
-                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
-                    style={{ background: tone.container, color: tone.onContainer }}
-                  >
-                    <CheckCircle size={15} />
-                    <span>{t.netease.qrSimScanBtn}</span>
                   </button>
                 </div>
               </div>
@@ -819,8 +762,8 @@ export function NeteaseConnectCard() {
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.netease.rankTypeLabel}>
             {(
               [
-                { id: 'week' as const, label: t.netease.rankWeek },
                 { id: 'all' as const, label: t.netease.rankAll },
+                { id: 'week' as const, label: t.netease.rankWeek },
               ]
             ).map((opt) => {
               const active = activeRankType === opt.id;
@@ -856,7 +799,7 @@ export function NeteaseConnectCard() {
       {/* Feedback Banner */}
       {feedback ? (
         <div
-          className="mt-3 flex items-center gap-2.5 rounded-[16px] px-3.5 py-2.5 text-[13px] font-medium"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[16px] px-3.5 py-2.5 text-[13px] font-medium"
           style={{
             background:
               feedback.kind === 'ok' ? tone.container : 'var(--surfaceContainerHigh)',
@@ -868,14 +811,26 @@ export function NeteaseConnectCard() {
                   : 'var(--onSurface)',
           }}
         >
+          <div className="flex items-center gap-2.5">
+            {feedback.kind === 'ok' ? (
+              <CheckCircle size={17} style={{ color: tone.accent }} />
+            ) : feedback.kind === 'err' ? (
+              <ErrorIcon size={17} />
+            ) : (
+              <Info size={17} style={{ color: tone.accent }} />
+            )}
+            <span>{feedback.text}</span>
+          </div>
           {feedback.kind === 'ok' ? (
-            <CheckCircle size={17} style={{ color: tone.accent }} />
-          ) : feedback.kind === 'err' ? (
-            <ErrorIcon size={17} />
-          ) : (
-            <Info size={17} style={{ color: tone.accent }} />
-          )}
-          <span>{feedback.text}</span>
+            <Link
+              href="/"
+              onClick={() => triggerHaptic('medium')}
+              className="inline-flex shrink-0 items-center rounded-full px-3.5 py-1 text-[12px] font-semibold"
+              style={{ background: tone.accent, color: tone.onAccent }}
+            >
+              {t.importPage.viewReportCta}
+            </Link>
+          ) : null}
         </div>
       ) : null}
 

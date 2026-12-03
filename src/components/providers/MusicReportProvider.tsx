@@ -13,6 +13,7 @@ import type {
   ReportFilter,
   TimeRangeFilter,
 } from '@/lib/music/types';
+import { syncNeteaseLive } from '@/lib/netease/client';
 import { replaceNeteaseLiveRecords } from '@/lib/netease/transform';
 import type { NeteaseLiveSnapshot } from '@/lib/netease/types';
 import { mergeSpotifyLiveRecords } from '@/lib/spotify/transform';
@@ -94,18 +95,52 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     let cancelled = false;
     loadBrowserState()
-      .then(({ state, backend }) => {
+      .then(async ({ state, backend }) => {
         if (cancelled) return;
         setStorageBackend(backend);
-        if (state) {
-          if (!state.isDemo && state.records.length > 0) {
+        if (!state) return;
+
+        const realSpotify = state.spotifySnapshot?.isPreview ? null : state.spotifySnapshot;
+        const realNetease = state.neteaseSnapshot?.isPreview ? null : state.neteaseSnapshot;
+
+        if (state.appleMusicSnapshot) setAppleMusicSnapshot(state.appleMusicSnapshot);
+        if (realSpotify) setSpotifySnapshot(realSpotify);
+        if (realNetease) setNeteaseSnapshot(realNetease);
+
+        if (!state.isDemo && state.records.length > 0) {
+          setIsDemo(false);
+          setRecords(state.records);
+          setSources(state.sources);
+          return;
+        }
+
+        // Auto-recover if a user had an earlier real NetEase login without persisted PlayRecords
+        if (realNetease) {
+          try {
+            const recovered = await syncNeteaseLive({
+              rankType: 'all',
+              loginMethod: realNetease.loginMethod,
+              uid: realNetease.uid,
+            });
+            if (cancelled || recovered.records.length === 0) return;
+
+            const liveMeta: ImportedSourceMeta = {
+              id: 'live_netease',
+              fileName: '网易云音乐实时同步',
+              source: 'netease',
+              detectedFormatLabel: 'NetEase Top 100 Live Sync',
+              recordCount: recovered.records.length,
+              skippedRows: 0,
+              importedAt: recovered.snapshot.syncedAt,
+            };
+            setNeteaseSnapshot(recovered.snapshot);
             setIsDemo(false);
-            setRecords(state.records);
-            setSources(state.sources);
+            setRecords(recovered.records);
+            setSources([liveMeta]);
+            setFilter({ range: 'all', source: 'all' });
+          } catch {
+            // Keep existing state if silent recovery fails
           }
-          if (state.appleMusicSnapshot) setAppleMusicSnapshot(state.appleMusicSnapshot);
-          if (state.spotifySnapshot) setSpotifySnapshot(state.spotifySnapshot);
-          if (state.neteaseSnapshot) setNeteaseSnapshot(state.neteaseSnapshot);
         }
       })
       .finally(() => {
@@ -124,22 +159,19 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       Boolean(spotifySnapshot) ||
       Boolean(neteaseSnapshot);
 
-    const timer = window.setTimeout(() => {
-      if (!hasAnyState) {
-        void clearBrowserState();
-        return;
-      }
-      void saveBrowserState({
-        isDemo,
-        records: isDemo ? [] : records,
-        sources: isDemo ? [] : sources,
-        appleMusicSnapshot,
-        spotifySnapshot,
-        neteaseSnapshot,
-      });
-    }, 120);
+    if (!hasAnyState) {
+      void clearBrowserState();
+      return;
+    }
 
-    return () => window.clearTimeout(timer);
+    void saveBrowserState({
+      isDemo,
+      records: isDemo ? [] : records,
+      sources: isDemo ? [] : sources,
+      appleMusicSnapshot,
+      spotifySnapshot,
+      neteaseSnapshot,
+    });
   }, [isDemo, records, sources, appleMusicSnapshot, spotifySnapshot, neteaseSnapshot, hydrated]);
 
   const setTimeRange = useCallback((range: TimeRangeFilter) => {
@@ -215,6 +247,27 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     [isDemo]
   );
 
+  const removeSource = useCallback(
+    (sourceId: string) => {
+      if (isDemo) return;
+      if (sourceId === 'live_apple_music') setAppleMusicSnapshot(null);
+      if (sourceId === 'live_spotify') setSpotifySnapshot(null);
+      if (sourceId === 'live_netease') setNeteaseSnapshot(null);
+
+      const nextSources = sources.filter((s) => s.id !== sourceId);
+      if (nextSources.length === 0) {
+        setIsDemo(true);
+        setRecords(DEMO_RECORDS);
+        setSources(DEMO_SOURCES);
+        setFilter({ range: 'all', source: 'all' });
+        return;
+      }
+      setSources(nextSources);
+      setRecords((prev) => prev.filter((r) => r.datasetId !== sourceId));
+    },
+    [isDemo, sources]
+  );
+
   const applyAppleMusicSync = useCallback(
     (snapshot: AppleMusicLiveSnapshot, incomingRecords: PlayRecord[]) => {
       setAppleMusicSnapshot(snapshot);
@@ -235,7 +288,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
   const disconnectAppleMusic = useCallback(() => {
     setAppleMusicSnapshot(null);
-  }, []);
+    removeSource('live_apple_music');
+  }, [removeSource]);
 
   const saveSpotifySnapshot = useCallback((snapshot: SpotifyLiveSnapshot) => {
     setSpotifySnapshot(snapshot);
@@ -261,7 +315,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
   const disconnectSpotify = useCallback(() => {
     setSpotifySnapshot(null);
-  }, []);
+    removeSource('live_spotify');
+  }, [removeSource]);
 
   const saveNeteaseSnapshot = useCallback((snapshot: NeteaseLiveSnapshot) => {
     setNeteaseSnapshot(snapshot);
@@ -287,28 +342,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
   const disconnectNetease = useCallback(() => {
     setNeteaseSnapshot(null);
-  }, []);
-
-  const removeSource = useCallback(
-    (sourceId: string) => {
-      if (isDemo) return;
-      if (sourceId === 'live_apple_music') setAppleMusicSnapshot(null);
-      if (sourceId === 'live_spotify') setSpotifySnapshot(null);
-      if (sourceId === 'live_netease') setNeteaseSnapshot(null);
-
-      const nextSources = sources.filter((s) => s.id !== sourceId);
-      if (nextSources.length === 0) {
-        setIsDemo(true);
-        setRecords(DEMO_RECORDS);
-        setSources(DEMO_SOURCES);
-        setFilter({ range: 'all', source: 'all' });
-        return;
-      }
-      setSources(nextSources);
-      setRecords((prev) => prev.filter((r) => r.datasetId !== sourceId));
-    },
-    [isDemo, sources]
-  );
+    removeSource('live_netease');
+  }, [removeSource]);
 
   const resetToDemo = useCallback(() => {
     setIsDemo(true);

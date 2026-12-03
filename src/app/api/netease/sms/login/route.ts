@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  extractCookieField,
   extractMusicU,
   getNeteaseProxyBase,
   NETEASE_SESSION_COOKIE,
@@ -56,25 +57,23 @@ export async function POST(request: Request) {
 
       const uid = loginRes.account?.id ? String(loginRes.account.id) : undefined;
       const musicU = extractMusicU(loginRes.cookie);
-      const payload: NeteaseSessionCookiePayload = {
-        uid,
-        musicU,
-        rawCookie: loginRes.cookie,
-      };
+      const csrf = extractCookieField(loginRes.cookie, '__csrf');
+      const payload: NeteaseSessionCookiePayload = { uid, musicU, csrf };
+      const sessionToken = sealSessionPayload(payload);
 
       const response = NextResponse.json(
-        { ok: true, uid },
+        { ok: true, uid, sessionToken },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
       response.cookies.set(
         NETEASE_SESSION_COOKIE,
-        sealSessionPayload(payload),
+        sessionToken,
         buildCookieOptions(30 * 86_400)
       );
       return response;
     }
 
-    const { data, musicU, mergedCookie } = await weapiPost<{
+    const { data, musicU, csrf } = await weapiPost<{
       code?: number;
       message?: string;
       account?: { id?: number | string };
@@ -93,19 +92,16 @@ export async function POST(request: Request) {
     }
 
     const uid = data.account?.id ? String(data.account.id) : undefined;
-    const payload: NeteaseSessionCookiePayload = {
-      uid,
-      musicU,
-      rawCookie: mergedCookie,
-    };
+    const payload: NeteaseSessionCookiePayload = { uid, musicU, csrf };
+    const sessionToken = sealSessionPayload(payload);
 
     const response = NextResponse.json(
-      { ok: true, uid },
+      { ok: true, uid, sessionToken },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
     response.cookies.set(
       NETEASE_SESSION_COOKIE,
-      sealSessionPayload(payload),
+      sessionToken,
       buildCookieOptions(30 * 86_400)
     );
     return response;

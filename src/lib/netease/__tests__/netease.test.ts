@@ -122,4 +122,33 @@ describe('NetEase Cloud Music API payload transform & replacement', () => {
     expect(addedCount).toBe(1);
     expect(merged.map((r) => r.id)).toEqual(['ne_new', 'sp_keep']);
   });
+
+  it('preserves high play counts (>120) and keeps all timestamps <= now', () => {
+    const now = 1_760_000_000_000;
+    const { records } = transformNeteasePayload(
+      {
+        uid: '32953014',
+        entries: [
+          {
+            playCount: 350,
+            song: {
+              id: 2002,
+              name: '杀死那个石家庄人',
+              dt: 280000,
+              ar: [{ name: '万能青年旅店' }],
+              al: { name: '万能青年旅店' },
+            },
+          },
+        ],
+      },
+      { rankType: 'all', loginMethod: 'qr' },
+      now
+    );
+
+    expect(records).toHaveLength(350);
+    for (const r of records) {
+      expect(r.playedAt).toBeLessThanOrEqual(now);
+      expect(r.playedAt).toBeGreaterThan(now - 125 * 86_400_000);
+    }
+  });
 });

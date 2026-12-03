@@ -120,10 +120,11 @@ export function transformNeteasePayload(
       });
     }
 
-    const cappedRepeats = Math.min(120, Math.max(1, effectivePlayCount));
-    const stepMs = Math.max(600_000, Math.floor(windowSpanMs / cappedRepeats));
+    const cappedRepeats = Math.min(2000, Math.max(1, effectivePlayCount));
+    const baseOffset = Math.floor((idx / Math.max(1, payload.entries.length)) * windowSpanMs * 0.08);
+    const stepMs = Math.max(30_000, Math.floor((windowSpanMs * 0.9) / cappedRepeats));
     for (let i = 0; i < cappedRepeats; i++) {
-      const playedAt = now - idx * 360_000 - i * stepMs;
+      const playedAt = now - baseOffset - i * stepMs;
       records.push({
         id: `ne_live_${songId}_${rankType}_${i}`,
         trackName: name,

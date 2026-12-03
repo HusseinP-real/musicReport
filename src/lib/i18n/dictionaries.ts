@@ -164,6 +164,7 @@ export interface Dictionary {
     backupRestoredPrefix: string;
     backupRestoredSuffix: string;
     backupInvalidErr: string;
+    viewReportCta: string;
     recordsCountSuffix: string;
     dropzoneTitle: string;
     dropzoneSubtitle: string;
@@ -418,7 +419,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     overview: {
       activeDaysSuffix: '个活跃听歌日',
       noRecordsSpan: '暂无记录',
-      heroTitle: '你的声音余韻',
+      heroTitle: '你的声音回响',
       yearEnd2026HeroTitle: '2026 年终听歌总结',
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
       demoNotice: '当前已载入你的 Apple Music Replay 2026 真实听歌数据（Top 20 艺人、Top 100 单曲、流派与月度冠军）；待官方 Play Activity CSV 到达后可在「导入数据」一键替换为逐条完整流水。',
@@ -537,6 +538,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backupRestoredPrefix: '已从备份文件恢复',
       backupRestoredSuffix: '条听歌记录到本地浏览器。',
       backupInvalidErr: '备份文件格式无效或已损坏，请确认选择的是 MusicReport 导出的 .json 备份。',
+      viewReportCta: '查看我的听歌报告 →',
       recordsCountSuffix: '条',
       dropzoneTitle: '拖拽或选择听歌导出文件',
       dropzoneSubtitle: '支持一次多选多个 .json 或 .csv 文件（例如 Spotify 的多个年度分片 Streaming_History_Audio_*.json）。',
@@ -928,6 +930,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backupRestoredPrefix: 'Restored',
       backupRestoredSuffix: 'listening plays into your browser vault.',
       backupInvalidErr: 'Invalid or corrupted backup file. Please select a MusicReport .json backup.',
+      viewReportCta: 'View My Report →',
       recordsCountSuffix: 'plays',
       dropzoneTitle: 'Drop or Choose Listening Export Files',
       dropzoneSubtitle: 'Select multiple .json or .csv files at once (e.g. yearly Spotify Streaming_History_Audio_*.json shards).',

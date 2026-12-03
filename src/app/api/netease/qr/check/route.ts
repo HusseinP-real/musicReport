@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  extractCookieField,
   extractMusicU,
   getNeteaseProxyBase,
   NETEASE_SESSION_COOKIE,
@@ -34,6 +35,15 @@ export async function GET(request: Request) {
 
       const code = checkRes.code ?? 800;
       const authorized = code === 803;
+
+      let sessionToken: string | undefined;
+      if (authorized && checkRes.cookie) {
+        const musicU = extractMusicU(checkRes.cookie);
+        const csrf = extractCookieField(checkRes.cookie, '__csrf');
+        const payload: NeteaseSessionCookiePayload = { musicU, csrf };
+        sessionToken = sealSessionPayload(payload);
+      }
+
       const response = NextResponse.json(
         {
           code,
@@ -41,19 +51,15 @@ export async function GET(request: Request) {
           scanned: code === 802,
           nickname: checkRes.nickname,
           message: checkRes.message ?? '',
+          sessionToken,
         },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
 
-      if (authorized && checkRes.cookie) {
-        const musicU = extractMusicU(checkRes.cookie);
-        const payload: NeteaseSessionCookiePayload = {
-          musicU,
-          rawCookie: checkRes.cookie,
-        };
+      if (sessionToken) {
         response.cookies.set(
           NETEASE_SESSION_COOKIE,
-          sealSessionPayload(payload),
+          sessionToken,
           buildCookieOptions(30 * 86_400)
         );
       }
@@ -62,7 +68,7 @@ export async function GET(request: Request) {
     }
 
     // Built-in weapi QR polling
-    const { data, musicU, mergedCookie } = await weapiPost<{
+    const { data, musicU, csrf } = await weapiPost<{
       code?: number;
       message?: string;
       nickname?: string;
@@ -73,6 +79,27 @@ export async function GET(request: Request) {
 
     const code = data.code ?? 800;
     const authorized = code === 803;
+    let uid: string | undefined;
+
+    if (authorized && musicU) {
+      try {
+        const acc = await weapiPost<{
+          account?: { id?: number | string };
+          profile?: { userId?: number | string };
+        }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, csrf });
+        const resolvedId = acc.data.account?.id ?? acc.data.profile?.userId;
+        if (resolvedId) uid = String(resolvedId);
+      } catch {
+        // Fallback: /api/netease/sync will resolve uid from musicU
+      }
+    }
+
+    let sessionToken: string | undefined;
+    if (authorized && (musicU || csrf || uid)) {
+      const payload: NeteaseSessionCookiePayload = { uid, musicU, csrf };
+      sessionToken = sealSessionPayload(payload);
+    }
+
     const response = NextResponse.json(
       {
         code,
@@ -80,18 +107,15 @@ export async function GET(request: Request) {
         scanned: code === 802,
         nickname: data.nickname,
         message: data.message ?? '',
+        sessionToken,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
 
-    if (authorized && (musicU || mergedCookie)) {
-      const payload: NeteaseSessionCookiePayload = {
-        musicU,
-        rawCookie: mergedCookie,
-      };
+    if (sessionToken) {
       response.cookies.set(
         NETEASE_SESSION_COOKIE,
-        sealSessionPayload(payload),
+        sessionToken,
         buildCookieOptions(30 * 86_400)
       );
     }

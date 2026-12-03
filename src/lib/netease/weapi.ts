@@ -16,6 +16,8 @@ const WEAPI_PUBLIC_KEY = [
 const DESKTOP_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
+const ESSENTIAL_COOKIE_KEYS = ['os', 'appver', 'MUSIC_U', '__csrf', 'MUSIC_A_T'] as const;
+
 function generateSecretKey(): string {
   const bytes = randomBytes(16);
   let out = '';
@@ -63,13 +65,17 @@ function extractSetCookies(headers: Headers): string[] {
   return single ? [single] : [];
 }
 
+function cleanCookieValue(raw: string): string {
+  return raw.replace(/^"+|"+$/g, '').trim();
+}
+
 function parseCookiePairs(cookieString: string): Map<string, string> {
   const map = new Map<string, string>();
   for (const part of cookieString.split(';')) {
     const idx = part.indexOf('=');
     if (idx <= 0) continue;
     const name = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
+    const val = cleanCookieValue(part.slice(idx + 1));
     if (name && val) {
       map.set(name, val);
     }
@@ -80,8 +86,8 @@ function parseCookiePairs(cookieString: string): Map<string, string> {
 export async function weapiPost<T>(
   url: string,
   payload: Record<string, unknown>,
-  opts?: { musicU?: string; rawCookie?: string }
-): Promise<{ data: T; musicU?: string; mergedCookie: string }> {
+  opts?: { musicU?: string; csrf?: string; rawCookie?: string }
+): Promise<{ data: T; musicU?: string; csrf?: string; mergedCookie: string }> {
   const cookieMap = new Map<string, string>([
     ['os', 'pc'],
     ['appver', '2.9.7'],
@@ -96,7 +102,12 @@ export async function weapiPost<T>(
     }
   }
   if (opts?.musicU) {
-    cookieMap.set('MUSIC_U', opts.musicU);
+    const clean = cleanCookieValue(opts.musicU);
+    if (clean) cookieMap.set('MUSIC_U', clean);
+  }
+  if (opts?.csrf) {
+    const clean = cleanCookieValue(opts.csrf);
+    if (clean) cookieMap.set('__csrf', clean);
   }
 
   const csrfToken = cookieMap.get('__csrf') ?? '';
@@ -104,9 +115,10 @@ export async function weapiPost<T>(
     ? { ...payload, csrf_token: csrfToken }
     : { ...payload };
 
-  const targetUrl = csrfToken && !url.includes('csrf_token=')
-    ? `${url}${url.includes('?') ? '&' : '?'}csrf_token=${encodeURIComponent(csrfToken)}`
-    : url;
+  const targetUrl =
+    csrfToken && !url.includes('csrf_token=')
+      ? `${url}${url.includes('?') ? '&' : '?'}csrf_token=${encodeURIComponent(csrfToken)}`
+      : url;
 
   const { params, encSecKey } = encryptWeapi(bodyPayload);
   const requestCookieHeader = Array.from(cookieMap.entries())
@@ -119,6 +131,8 @@ export async function weapiPost<T>(
       'Content-Type': 'application/x-www-form-urlencoded',
       Referer: 'https://music.163.com/',
       Origin: 'https://music.163.com',
+      'X-Real-IP': '116.25.146.177',
+      'X-Forwarded-For': '116.25.146.177',
       'User-Agent': DESKTOP_UA,
       Accept: 'application/json, text/plain, */*',
       Cookie: requestCookieHeader,
@@ -132,12 +146,16 @@ export async function weapiPost<T>(
   }
 
   for (const setCookieLine of extractSetCookies(res.headers)) {
+    // Ignore deletion headers (Max-Age=0, negative Max-Age, or 1970 expiry)
+    if (/max-age\s*=\s*(?:0|-)/i.test(setCookieLine) || /expires=[^;]*1970/i.test(setCookieLine)) {
+      continue;
+    }
     const pair = setCookieLine.split(';')[0]?.trim();
     if (!pair) continue;
     const eqIdx = pair.indexOf('=');
     if (eqIdx <= 0) continue;
     const name = pair.slice(0, eqIdx).trim();
-    const val = pair.slice(eqIdx + 1).trim();
+    const val = cleanCookieValue(pair.slice(eqIdx + 1));
     if (name && val) {
       cookieMap.set(name, val);
     }
@@ -145,9 +163,18 @@ export async function weapiPost<T>(
 
   const data = (await res.json()) as T;
   const musicU = cookieMap.get('MUSIC_U');
-  const mergedCookie = Array.from(cookieMap.entries())
-    .map(([k, v]) => `${k}=${v}`)
-    .join('; ');
+  const csrf = cookieMap.get('__csrf');
 
-  return { data, musicU, mergedCookie };
+  const compactParts: string[] = [];
+  for (const key of ESSENTIAL_COOKIE_KEYS) {
+    const val = cookieMap.get(key);
+    if (val) compactParts.push(`${key}=${val}`);
+  }
+
+  return {
+    data,
+    musicU,
+    csrf,
+    mergedCookie: compactParts.join('; '),
+  };
 }

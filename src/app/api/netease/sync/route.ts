@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
+  extractCookieField,
   extractMusicU,
   getNeteaseProxyBase,
   NETEASE_SESSION_COOKIE,
@@ -10,6 +11,7 @@ import {
 import {
   transformNeteasePayload,
   type NeteaseRecordEntryRaw,
+  type NeteaseSongRaw,
   type NeteaseUserDetailRaw,
 } from '@/lib/netease/transform';
 import type { NeteaseLoginMethod, NeteaseRankType } from '@/lib/netease/types';
@@ -23,12 +25,32 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+interface RecordApiPayload {
+  code?: number;
+  message?: string;
+  weekData?: NeteaseRecordEntryRaw[];
+  allData?: NeteaseRecordEntryRaw[];
+}
+
+function mapPlaylistTracksToEntries(tracks?: NeteaseSongRaw[]): NeteaseRecordEntryRaw[] {
+  if (!Array.isArray(tracks)) return [];
+  return tracks
+    .filter((song) => Boolean(song?.name?.trim()))
+    .slice(0, 100)
+    .map((song, idx) => ({
+      playCount: Math.max(1, 20 - Math.floor(idx / 5)),
+      score: Math.max(20, 100 - idx),
+      song,
+    }));
+}
+
 export async function POST(request: Request) {
   let body: {
     rankType?: string;
     loginMethod?: string;
     uid?: string;
     cookie?: string;
+    sessionToken?: string;
   } = {};
   try {
     body = (await request.json()) as typeof body;
@@ -36,21 +58,24 @@ export async function POST(request: Request) {
     body = {};
   }
 
-  const rankType: NeteaseRankType = body.rankType === 'all' ? 'all' : 'week';
+  let effectiveRankType: NeteaseRankType = body.rankType === 'week' ? 'week' : 'all';
   const loginMethod: NeteaseLoginMethod =
     body.loginMethod === 'qr' || body.loginMethod === 'phone' ? body.loginMethod : 'cookie';
-  const recordTypeNum = rankType === 'week' ? 1 : 0;
 
   const cookieStore = await cookies();
-  const prevSession = unsealSessionPayload<NeteaseSessionCookiePayload>(
+  const tokenSession = unsealSessionPayload<NeteaseSessionCookiePayload>(body.sessionToken);
+  const cookieSession = unsealSessionPayload<NeteaseSessionCookiePayload>(
     cookieStore.get(NETEASE_SESSION_COOKIE)?.value
   );
+  const prevSession = tokenSession ?? cookieSession;
 
   const inputMusicU = extractMusicU(body.cookie);
+  const inputCsrf = extractCookieField(body.cookie, '__csrf');
   const musicU = inputMusicU || prevSession?.musicU;
-  const rawCookie = body.cookie?.includes('=')
-    ? body.cookie.trim()
-    : prevSession?.rawCookie || (musicU ? `MUSIC_U=${musicU}` : undefined);
+  const csrf = inputCsrf || prevSession?.csrf;
+  const rawCookie = musicU
+    ? `os=pc; appver=2.9.7; MUSIC_U=${musicU}${csrf ? `; __csrf=${csrf}` : ''}`
+    : undefined;
 
   let uid = body.uid?.trim() || prevSession?.uid || '';
   let nickname = '';
@@ -64,11 +89,10 @@ export async function POST(request: Request) {
       if (!uid && rawCookie) {
         const accountRes = await proxyNeteaseGet<{
           account?: { id?: number | string };
-          profile?: { nickname?: string };
+          profile?: { userId?: number | string; nickname?: string };
         }>(proxyBase, '/user/account', {}, rawCookie);
-        if (accountRes.account?.id) {
-          uid = String(accountRes.account.id);
-        }
+        const resolvedId = accountRes.account?.id ?? accountRes.profile?.userId;
+        if (resolvedId) uid = String(resolvedId);
         nickname = accountRes.profile?.nickname ?? '';
       }
 
@@ -79,6 +103,15 @@ export async function POST(request: Request) {
         );
       }
 
+      const fetchProxyRecord = (typeNum: 0 | 1) =>
+        proxyNeteaseGet<RecordApiPayload>(
+          proxyBase,
+          '/user/record',
+          { uid, type: typeNum },
+          rawCookie
+        );
+
+      const primaryType: 0 | 1 = effectiveRankType === 'week' ? 1 : 0;
       const [detailRes, recordRes] = await Promise.all([
         proxyNeteaseGet<NeteaseUserDetailRaw>(
           proxyBase,
@@ -86,34 +119,62 @@ export async function POST(request: Request) {
           { uid },
           rawCookie
         ).catch(() => null),
-        proxyNeteaseGet<{
-          code?: number;
-          message?: string;
-          weekData?: NeteaseRecordEntryRaw[];
-          allData?: NeteaseRecordEntryRaw[];
-        }>(proxyBase, '/user/record', { uid, type: recordTypeNum }, rawCookie),
+        fetchProxyRecord(primaryType),
       ]);
 
+      detail = detailRes;
       if (recordRes.code && recordRes.code !== 200) {
-        const msg =
-          recordRes.code === -2
-            ? 'This account has set listening rankings to private. Please provide a MUSIC_U Cookie or make rankings public.'
-            : recordRes.message || `NetEase record error (code ${recordRes.code})`;
-        return NextResponse.json(
-          { error: msg },
-          { status: 403, headers: { 'Cache-Control': 'no-store' } }
-        );
+        if (recordRes.code !== -2) {
+          return NextResponse.json(
+            { error: recordRes.message || `NetEase record error (code ${recordRes.code})` },
+            { status: 403, headers: { 'Cache-Control': 'no-store' } }
+          );
+        }
+      } else {
+        entries = (effectiveRankType === 'week' ? recordRes.weekData : recordRes.allData) ?? [];
       }
 
-      detail = detailRes;
-      entries = (rankType === 'week' ? recordRes.weekData : recordRes.allData) ?? [];
+      // Fallback A: opposite ranking window
+      if (entries.length === 0) {
+        const fallbackRank: NeteaseRankType = effectiveRankType === 'week' ? 'all' : 'week';
+        const fallbackType: 0 | 1 = fallbackRank === 'week' ? 1 : 0;
+        const altRes = await fetchProxyRecord(fallbackType).catch(() => null);
+        const altEntries =
+          altRes && (!altRes.code || altRes.code === 200)
+            ? (fallbackRank === 'week' ? altRes.weekData : altRes.allData) ?? []
+            : [];
+        if (altEntries.length > 0) {
+          entries = altEntries;
+          effectiveRankType = fallbackRank;
+        }
+      }
+
+      // Fallback B: Liked Songs playlist
+      if (entries.length === 0) {
+        const plRes = await proxyNeteaseGet<{ playlist?: { id?: number | string }[] }>(
+          proxyBase,
+          '/user/playlist',
+          { uid, limit: 5, offset: 0 },
+          rawCookie
+        ).catch(() => null);
+        const firstId = plRes?.playlist?.[0]?.id;
+        if (firstId) {
+          const plDetail = await proxyNeteaseGet<{ playlist?: { tracks?: NeteaseSongRaw[] } }>(
+            proxyBase,
+            '/playlist/detail',
+            { id: firstId },
+            rawCookie
+          ).catch(() => null);
+          entries = mapPlaylistTracksToEntries(plDetail?.playlist?.tracks);
+        }
+      }
     } else {
-      // Built-in weapi client (works out-of-the-box without NeteaseCloudMusicApi)
+      // Built-in weapi client
       if (!uid && (musicU || rawCookie)) {
         const accRes = await weapiPost<{
           account?: { id?: number | string };
           profile?: { userId?: number | string; nickname?: string };
-        }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, rawCookie });
+        }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, csrf });
         const resolvedId = accRes.data.account?.id ?? accRes.data.profile?.userId;
         if (resolvedId) uid = String(resolvedId);
         nickname = accRes.data.profile?.nickname ?? '';
@@ -126,62 +187,114 @@ export async function POST(request: Request) {
         );
       }
 
+      const fetchWeapiRecord = (typeNum: 0 | 1) =>
+        weapiPost<RecordApiPayload>(
+          'https://music.163.com/weapi/v1/play/record',
+          { uid: String(uid), type: typeNum, limit: 1000, offset: 0, total: true },
+          { musicU, csrf }
+        ).then((r) => r.data);
+
+      const primaryType: 0 | 1 = effectiveRankType === 'week' ? 1 : 0;
       const [detailRes, recordRes] = await Promise.all([
         weapiPost<NeteaseUserDetailRaw>(
           `https://music.163.com/weapi/v1/user/detail/${encodeURIComponent(uid)}`,
           {},
-          { musicU, rawCookie }
+          { musicU, csrf }
         )
           .then((r) => r.data)
           .catch(() => null),
-        weapiPost<{
-          code?: number;
-          message?: string;
-          weekData?: NeteaseRecordEntryRaw[];
-          allData?: NeteaseRecordEntryRaw[];
-        }>(
-          'https://music.163.com/weapi/v1/play/record',
-          { uid: String(uid), type: recordTypeNum, limit: 1000, offset: 0, total: true },
-          { musicU, rawCookie }
-        ).then((r) => r.data),
+        fetchWeapiRecord(primaryType),
       ]);
 
-      if (recordRes.code && recordRes.code !== 200) {
-        let msg = recordRes.message || `NetEase returned code ${recordRes.code}`;
-        if (recordRes.code === -2 || recordRes.code === 403) {
-          msg =
-            'This account has set listening rankings to private. Please sign in via QR/SMS/MUSIC_U or enable public rankings.';
-        } else if (recordRes.code === -460) {
-          msg =
-            'NetEase upstream requested risk verification (-460). Try QR login or configure NETEASE_API_BASE_URL.';
-        }
+      detail = detailRes;
+
+      if (recordRes.code === -460) {
         return NextResponse.json(
-          { error: msg },
+          {
+            error:
+              'NetEase upstream requested risk verification (-460). Try QR login or configure NETEASE_API_BASE_URL.',
+          },
           { status: 403, headers: { 'Cache-Control': 'no-store' } }
         );
       }
 
-      detail = detailRes;
-      entries = (rankType === 'week' ? recordRes.weekData : recordRes.allData) ?? [];
+      if (!recordRes.code || recordRes.code === 200) {
+        entries = (effectiveRankType === 'week' ? recordRes.weekData : recordRes.allData) ?? [];
+      } else if (recordRes.code !== -2 && recordRes.code !== 403) {
+        return NextResponse.json(
+          { error: recordRes.message || `NetEase returned code ${recordRes.code}` },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+
+      // Fallback A: opposite ranking window (e.g. weekData empty -> try allData)
+      if (entries.length === 0) {
+        const fallbackRank: NeteaseRankType = effectiveRankType === 'week' ? 'all' : 'week';
+        const fallbackType: 0 | 1 = fallbackRank === 'week' ? 1 : 0;
+        const altRes = await fetchWeapiRecord(fallbackType).catch(() => null);
+        const altEntries =
+          altRes && (!altRes.code || altRes.code === 200)
+            ? (fallbackRank === 'week' ? altRes.weekData : altRes.allData) ?? []
+            : [];
+        if (altEntries.length > 0) {
+          entries = altEntries;
+          effectiveRankType = fallbackRank;
+        }
+      }
+
+      // Fallback B: Liked Songs / first playlist if listening rankings are private or empty
+      if (entries.length === 0) {
+        const plListRes = await weapiPost<{ playlist?: { id?: number | string }[] }>(
+          'https://music.163.com/weapi/user/playlist',
+          { uid: String(uid), limit: 5, offset: 0 },
+          { musicU, csrf }
+        )
+          .then((r) => r.data)
+          .catch(() => null);
+
+        const firstPlaylistId = plListRes?.playlist?.[0]?.id;
+        if (firstPlaylistId) {
+          const plDetailRes = await weapiPost<{ playlist?: { tracks?: NeteaseSongRaw[] } }>(
+            'https://music.163.com/weapi/v6/playlist/detail',
+            { id: String(firstPlaylistId), n: 100, s: 0 },
+            { musicU, csrf }
+          )
+            .then((r) => r.data)
+            .catch(() => null);
+          entries = mapPlaylistTracksToEntries(plDetailRes?.playlist?.tracks);
+        }
+      }
+    }
+
+    if (entries.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            '未在该网易云账号中读取到听歌排行或公开歌单数据，请确认账号已有听歌记录（或关闭听歌排行隐私限制后重试）。',
+        },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const { snapshot, records } = transformNeteasePayload(
       { uid, detail, nickname, entries },
-      { rankType, loginMethod }
+      { rankType: effectiveRankType, loginMethod }
     );
 
+    const sealedSession = sealSessionPayload<NeteaseSessionCookiePayload>({
+      uid,
+      musicU,
+      csrf,
+    });
+
     const response = NextResponse.json(
-      { snapshot, records },
+      { snapshot, records, sessionToken: sealedSession },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
 
     response.cookies.set(
       NETEASE_SESSION_COOKIE,
-      sealSessionPayload<NeteaseSessionCookiePayload>({
-        uid,
-        musicU,
-        rawCookie,
-      }),
+      sealedSession,
       buildCookieOptions(30 * 86_400)
     );
 

@@ -3,7 +3,7 @@ export const NETEASE_SESSION_COOKIE = 'mr_netease_session';
 export interface NeteaseSessionCookiePayload {
   uid?: string;
   musicU?: string;
-  rawCookie?: string;
+  csrf?: string;
 }
 
 export function getNeteaseProxyBase(): string | null {
@@ -18,16 +18,34 @@ export function getNeteaseProxyBase(): string | null {
   }
 }
 
+export function extractCookieField(
+  rawCookieInput: string | undefined | null,
+  fieldName: string
+): string | undefined {
+  if (!rawCookieInput) return undefined;
+  const trimmed = rawCookieInput.trim();
+  if (!trimmed) return undefined;
+
+  const escaped = fieldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = trimmed.match(new RegExp(`(?:^|[;\\s])${escaped}=([^;\\s]+)`, 'i'));
+  if (match?.[1]) {
+    const clean = match[1].replace(/^"+|"+$/g, '').trim();
+    return clean || undefined;
+  }
+  return undefined;
+}
+
 export function extractMusicU(rawCookieInput: string | undefined | null): string | undefined {
   if (!rawCookieInput) return undefined;
   const trimmed = rawCookieInput.trim();
   if (!trimmed) return undefined;
 
-  const match = trimmed.match(/MUSIC_U=([^;\s]+)/i);
-  if (match?.[1]) return match[1].trim();
+  const fromField = extractCookieField(trimmed, 'MUSIC_U');
+  if (fromField) return fromField;
 
   if (!trimmed.includes('=') && !trimmed.includes(';')) {
-    return trimmed;
+    const clean = trimmed.replace(/^"+|"+$/g, '').trim();
+    return clean || undefined;
   }
   return undefined;
 }

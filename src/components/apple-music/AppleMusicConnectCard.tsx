@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'motion/react';
 import {
   Check,
@@ -233,14 +234,26 @@ export function AppleMusicConnectCard() {
       {/* Feedback Banner */}
       {feedback ? (
         <div
-          className="mt-3 flex items-center gap-2.5 rounded-[16px] px-3.5 py-2.5 text-[13px] font-medium"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[16px] px-3.5 py-2.5 text-[13px] font-medium"
           style={{
             background: feedback.kind === 'ok' ? tone.container : 'var(--surfaceContainerHigh)',
             color: feedback.kind === 'ok' ? tone.onContainer : 'var(--error)',
           }}
         >
-          {feedback.kind === 'ok' ? <CheckCircle size={17} /> : <ErrorIcon size={17} />}
-          <span>{feedback.text}</span>
+          <div className="flex items-center gap-2.5">
+            {feedback.kind === 'ok' ? <CheckCircle size={17} /> : <ErrorIcon size={17} />}
+            <span>{feedback.text}</span>
+          </div>
+          {feedback.kind === 'ok' ? (
+            <Link
+              href="/"
+              onClick={() => triggerHaptic('medium')}
+              className="inline-flex shrink-0 items-center rounded-full px-3.5 py-1 text-[12px] font-semibold"
+              style={{ background: tone.accent, color: tone.onAccent }}
+            >
+              {t.importPage.viewReportCta}
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
