@@ -1,0 +1,59 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { buildCookieOptions, sealSessionPayload } from '@/lib/server/sessionCookie';
+import {
+  getSpotifyServerCredentials,
+  normalizeSpotifyTimeRange,
+  resolveSpotifyRedirectUri,
+  SPOTIFY_PKCE_COOKIE,
+  type SpotifyPkceCookiePayload,
+} from '@/lib/spotify/serverConfig';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const SPOTIFY_SCOPES = [
+  'user-read-private',
+  'user-read-recently-played',
+  'user-top-read',
+  'user-library-read',
+].join(' ');
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const { clientId } = getSpotifyServerCredentials();
+  const redirectUri = resolveSpotifyRedirectUri(url.origin);
+  const timeRange = normalizeSpotifyTimeRange(url.searchParams.get('timeRange'));
+
+  if (!clientId) {
+    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', url.origin));
+  }
+
+  const codeVerifier = randomBytes(48).toString('base64url');
+  const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
+  const state = randomBytes(16).toString('hex');
+
+  const pkcePayload: SpotifyPkceCookiePayload = {
+    state,
+    codeVerifier,
+    redirectUri,
+    timeRange,
+  };
+
+  const authorizeUrl = new URL('https://accounts.spotify.com/authorize');
+  authorizeUrl.searchParams.set('client_id', clientId);
+  authorizeUrl.searchParams.set('response_type', 'code');
+  authorizeUrl.searchParams.set('redirect_uri', redirectUri);
+  authorizeUrl.searchParams.set('scope', SPOTIFY_SCOPES);
+  authorizeUrl.searchParams.set('state', state);
+  authorizeUrl.searchParams.set('code_challenge_method', 'S256');
+  authorizeUrl.searchParams.set('code_challenge', codeChallenge);
+
+  const response = NextResponse.redirect(authorizeUrl);
+  response.cookies.set(
+    SPOTIFY_PKCE_COOKIE,
+    sealSessionPayload(pkcePayload),
+    buildCookieOptions(600)
+  );
+  return response;
+}

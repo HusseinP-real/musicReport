@@ -148,6 +148,22 @@ export interface Dictionary {
   importPage: {
     heading: string;
     subtitle: string;
+    serviceSelectorHint: string;
+    cardTapToConnect: string;
+    cardTapToCollapse: string;
+    cardConnectedTag: string;
+    cardLocalHint: string;
+    collapsePanelBtn: string;
+    vaultTitle: string;
+    vaultSubtitle: string;
+    vaultBadgeIdb: string;
+    vaultBadgeFallback: string;
+    exportBackupBtn: string;
+    importBackupBtn: string;
+    backupExportedToast: string;
+    backupRestoredPrefix: string;
+    backupRestoredSuffix: string;
+    backupInvalidErr: string;
     recordsCountSuffix: string;
     dropzoneTitle: string;
     dropzoneSubtitle: string;
@@ -233,6 +249,112 @@ export interface Dictionary {
     overviewShelfTitle: string;
     overviewShelfSubtitle: string;
     manageLink: string;
+  };
+  spotify: {
+    cardTitle: string;
+    cardSubtitle: string;
+    connectedBadge: string;
+    previewBadge: string;
+    readyBadge: string;
+    notConfiguredBadge: string;
+    connectBtn: string;
+    connectingBtn: string;
+    syncNowBtn: string;
+    previewBtn: string;
+    disconnectBtn: string;
+    accountPrefix: string;
+    planPremium: string;
+    planFree: string;
+    regionPrefix: string;
+    lastSyncedPrefix: string;
+    savedTracksPrefix: string;
+    songsUnit: string;
+    timeRangeLabel: string;
+    ranges: {
+      short_term: string;
+      medium_term: string;
+      long_term: string;
+    };
+    apiScopeNote: string;
+    uiPendingNotice: string;
+    topShelfTitle: string;
+    topShelfHint: string;
+    overviewShelfTitle: string;
+    overviewShelfSubtitle: string;
+    manageLink: string;
+    setupTitle: string;
+    setupSteps: string[];
+    manualTokenToggle: string;
+    manualTokenPlaceholder: string;
+    previewSyncedToast: string;
+    syncedOkPrefix: string;
+    syncedOkSuffix: string;
+    sessionReadyBadge: string;
+  };
+  netease: {
+    cardTitle: string;
+    cardSubtitle: string;
+    connectedBadge: string;
+    previewBadge: string;
+    qrWaitingBadge: string;
+    notConnectedBadge: string;
+    syncNowBtn: string;
+    previewBtn: string;
+    disconnectBtn: string;
+    accountPrefix: string;
+    uidPrefix: string;
+    listenCountPrefix: string;
+    songsUnit: string;
+    lastSyncedPrefix: string;
+    tabsAria: string;
+    tabs: {
+      qr: string;
+      phone: string;
+      cookie: string;
+    };
+    qrGenerateBtn: string;
+    qrRefreshBtn: string;
+    qrSimScanBtn: string;
+    qrInstructionTitle: string;
+    qrInstructionBody: string;
+    qrExpiresPrefix: string;
+    countryCodeAria: string;
+    phonePlaceholder: string;
+    codePlaceholder: string;
+    sendCodeBtn: string;
+    resendCodeSuffix: string;
+    phoneLoginBtn: string;
+    phoneInvalidErr: string;
+    codeSentNotice: string;
+    uidLabel: string;
+    uidPlaceholder: string;
+    uidHint: string;
+    cookieLabel: string;
+    cookiePlaceholder: string;
+    cookieLoginBtn: string;
+    uidOrCookieRequiredErr: string;
+    rankTypeLabel: string;
+    rankWeek: string;
+    rankAll: string;
+    playsSuffix: string;
+    apiScopeNote: string;
+    uiPendingNotice: string;
+    topShelfTitle: string;
+    topShelfHint: string;
+    overviewShelfTitle: string;
+    overviewShelfSubtitle: string;
+    manageLink: string;
+    setupTitle: string;
+    setupSteps: string[];
+    previewSyncedToast: string;
+    syncedOkPrefix: string;
+    syncedOkSuffix: string;
+    sessionReadyBadge: string;
+    proxyNeededHint: string;
+    directUidReadyBadge: string;
+    qrScannedBadge: string;
+    qrScannedHint: string;
+    qrLoadingLabel: string;
   };
 }
 
@@ -399,6 +521,22 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     importPage: {
       heading: '数据导入与音源管理',
       subtitle: '所有 JSON / CSV 文件仅在当前浏览器本地解析与分析，绝不上传至任何云端服务器。',
+      serviceSelectorHint: '点击上方任一音乐平台卡片，在下方展开账号登录与实时同步面板；再次点击即可收起。',
+      cardTapToConnect: '点击登录同步',
+      cardTapToCollapse: '收起登录卡片',
+      cardConnectedTag: '已连接',
+      cardLocalHint: '下方上传文件',
+      collapsePanelBtn: '收起面板',
+      vaultTitle: '浏览器本地保险库 (Local-First)',
+      vaultSubtitle: '你的全部听歌流水、歌单快照与实时同步结果均只加密/持久化在你当前浏览器的 IndexedDB 中，服务器零留存。',
+      vaultBadgeIdb: 'IndexedDB 已就绪',
+      vaultBadgeFallback: 'LocalStorage 兼容模式',
+      exportBackupBtn: '导出本地备份 (.json)',
+      importBackupBtn: '恢复备份文件',
+      backupExportedToast: '已将完整本地数据与平台快照导出为备份文件。',
+      backupRestoredPrefix: '已从备份文件恢复',
+      backupRestoredSuffix: '条听歌记录到本地浏览器。',
+      backupInvalidErr: '备份文件格式无效或已损坏，请确认选择的是 MusicReport 导出的 .json 备份。',
       recordsCountSuffix: '条',
       dropzoneTitle: '拖拽或选择听歌导出文件',
       dropzoneSubtitle: '支持一次多选多个 .json 或 .csv 文件（例如 Spotify 的多个年度分片 Streaming_History_Audio_*.json）。',
@@ -492,6 +630,124 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       overviewShelfTitle: 'Apple Music 高频循环',
       overviewShelfSubtitle: '点击封面可按封面真实底色实时切换全站主题',
       manageLink: '管理连接',
+    },
+    spotify: {
+      cardTitle: 'Spotify 实时连接 (OAuth 2.0 PKCE)',
+      cardSubtitle: '使用 Spotify 账号授权登录，获取近期播放、Top 单曲/艺人排行与曲库流派分布。',
+      connectedBadge: '已连接',
+      previewBadge: '界面预览态',
+      readyBadge: 'Token 已就绪',
+      notConfiguredBadge: '待接入 OAuth',
+      connectBtn: '使用 Spotify 授权登录',
+      connectingBtn: '正在跳转授权...',
+      syncNowBtn: '立即同步',
+      previewBtn: '预览登录态',
+      disconnectBtn: '断开连接',
+      accountPrefix: '当前账号',
+      planPremium: 'Premium',
+      planFree: 'Free',
+      regionPrefix: '曲库区域',
+      lastSyncedPrefix: '上次同步',
+      savedTracksPrefix: '红心曲库',
+      songsUnit: '首歌曲',
+      timeRangeLabel: '排行时间窗',
+      ranges: {
+        short_term: '近 4 周',
+        medium_term: '近 6 个月',
+        long_term: '全部时段',
+      },
+      apiScopeNote:
+        'Spotify Web API 将申请 user-read-recently-played（最近播放 50 首）、user-top-read（短/中/长期 Top 单曲与艺人）及 user-library-read（红心曲库）。如需多年完整分钟数，仍可在下方导入官方历史 JSON。',
+      uiPendingNotice:
+        'Spotify OAuth 接口即将接入，当前可点击「预览登录态」查看完整交互界面，或在下方提前配置凭据。',
+      topShelfTitle: 'Spotify 近期常听排行 (Top Tracks)',
+      topShelfHint: '点击任意封面，立即抽取底色驱动全站 SPEC_2025 主题',
+      overviewShelfTitle: 'Spotify 近期常听',
+      overviewShelfSubtitle: '点击封面可按封面底色实时切换全站主题',
+      manageLink: '管理连接',
+      setupTitle: '服务端凭据配置指南（.env.local）',
+      setupSteps: [
+        '1. 前往 developer.spotify.com/dashboard 创建应用，在 Redirect URIs 中添加 http://localhost:3000/api/spotify/callback。',
+        '2. 复制 .env.example 到 .env.local，填入 NEXT_PUBLIC_SPOTIFY_CLIENT_ID、SPOTIFY_CLIENT_SECRET 与 NEXT_PUBLIC_SPOTIFY_REDIRECT_URI。',
+        '3. 接入 /api/spotify/callback 后，前端将通过 OAuth 2.0 PKCE 换取短期 Access Token 实时拉取听歌排行。',
+      ],
+      manualTokenToggle: '或手动粘贴 Spotify Access Token 测试',
+      manualTokenPlaceholder: '粘贴 Bearer Access Token (BQD...)...',
+      previewSyncedToast: '已载入 Spotify 登录态界面预览（可切换时间窗或点击封面换肤）',
+      syncedOkPrefix: '已同步 Spotify 实时数据（新增',
+      syncedOkSuffix: '条播放记录至浏览器本地）',
+      sessionReadyBadge: 'OAuth 会话就绪',
+    },
+    netease: {
+      cardTitle: '网易云音乐连接 (扫码 / 短信 / Cookie)',
+      cardSubtitle: '支持网易云 App 扫码、手机号验证码或 UID / MUSIC_U 接入，同步周榜与累计听歌 Top 100。',
+      connectedBadge: '已连接',
+      previewBadge: '界面预览态',
+      qrWaitingBadge: '等待扫码',
+      notConnectedBadge: '待登录',
+      syncNowBtn: '立即同步',
+      previewBtn: '预览登录态',
+      disconnectBtn: '断开连接',
+      accountPrefix: '云村昵称',
+      uidPrefix: 'UID',
+      listenCountPrefix: '累计听歌',
+      songsUnit: '首',
+      lastSyncedPrefix: '上次同步',
+      tabsAria: '网易云登录方式',
+      tabs: {
+        qr: 'App 扫码',
+        phone: '手机验证码',
+        cookie: 'UID / Cookie',
+      },
+      qrGenerateBtn: '生成二维码',
+      qrRefreshBtn: '刷新二维码',
+      qrSimScanBtn: '模拟扫码成功',
+      qrInstructionTitle: '打开「网易云音乐」App 扫一扫',
+      qrInstructionBody: '在手机端「发现页左上角 / 扫一扫」扫描右侧二维码并确认授权，即可同步最近一周与历史听歌排行。',
+      qrExpiresPrefix: '有效期剩余',
+      countryCodeAria: '国家或地区区号',
+      phonePlaceholder: '输入网易云绑定手机号',
+      codePlaceholder: '6 位短信验证码',
+      sendCodeBtn: '获取验证码',
+      resendCodeSuffix: 's 后重发',
+      phoneLoginBtn: '登录并连接',
+      phoneInvalidErr: '请输入有效的手机号码（至少 6 位数字）。',
+      codeSentNotice: '界面演示：验证码倒计时已启动，后端短信接口接入后即可真实发送。',
+      uidLabel: '网易云用户 UID',
+      uidPlaceholder: '例如 32953014（个人主页 URL 中的 id 参数）',
+      uidHint: '若账号已开启「听歌排行公开」，仅填 UID 即可免密读取周榜 / 总榜 Top 100。',
+      cookieLabel: 'MUSIC_U Cookie（可选，用于读取私密排行与红心歌单）',
+      cookiePlaceholder: '粘贴 MUSIC_U=... 凭据值',
+      cookieLoginBtn: '连接并拉取排行',
+      uidOrCookieRequiredErr: '请至少填写网易云 UID 或 MUSIC_U Cookie。',
+      rankTypeLabel: '听歌排行维度',
+      rankWeek: '最近一周 Top 100',
+      rankAll: '所有时间 Top 100',
+      playsSuffix: '次',
+      apiScopeNote:
+        '网易云音乐接口提供 /user/record（最近一周与所有时间 Top 100 播放次数排行）及个人歌单快照；如需要逐条精确到秒的历史时间线，可配合下方本地 JSON / CSV 导入。',
+      uiPendingNotice:
+        '网易云登录后端接口即将接入，当前已为您切换到登录态界面预览，可体验周榜/总榜切换与封面取色。',
+      topShelfTitle: '网易云听歌排行 (Top Tracks)',
+      topShelfHint: '点击任意封面，立即抽取底色驱动全站 SPEC_2025 主题',
+      overviewShelfTitle: '网易云音乐听歌排行',
+      overviewShelfSubtitle: '点击封面可按封面底色实时切换全站主题',
+      manageLink: '管理连接',
+      setupTitle: '服务端接口配置指南（.env.local）',
+      setupSteps: [
+        '1. 本项目已内置网易云 weapi 加密客户端，无需部署任何第三方服务，打开「App 扫码」「手机验证码」或「UID / Cookie」即可直接真实登录与同步。',
+        '2. 若线上遇到网易云风控拦截，可在 .env.local 配置可选的 NETEASE_API_BASE_URL（如自建 NeteaseCloudMusicApi 实例），接口会自动切换为代理模式。',
+        '3. 登录会话通过 AES-256-GCM 加密保存在浏览器 HttpOnly Cookie，拉取的听歌记录仅存在用户本地 IndexedDB 中。',
+      ],
+      previewSyncedToast: '已载入网易云音乐登录态界面预览（支持切换周榜/总榜与点击封面换肤）',
+      syncedOkPrefix: '已同步网易云音乐排行（写入',
+      syncedOkSuffix: '条记录至浏览器本地）',
+      sessionReadyBadge: '网易云会话就绪',
+      proxyNeededHint: '扫码与手机短信登录需要配置 NETEASE_API_BASE_URL；你也可以直接切换到「UID / Cookie」直连同步，或点击「预览登录态」。',
+      directUidReadyBadge: '扫码 / 直连就绪',
+      qrScannedBadge: '已扫码 · 待确认',
+      qrScannedHint: '已在手机端扫码，请在网易云音乐 App 点击「确认登录」...',
+      qrLoadingLabel: '正在获取二维码...',
     },
   },
   en: {
@@ -656,6 +912,22 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
     importPage: {
       heading: 'Data Import & Sources',
       subtitle: 'All JSON and CSV files are parsed and analyzed strictly inside your browser with zero server uploads.',
+      serviceSelectorHint: 'Tap a streaming service card to expand its account sign-in & live sync panel below; tap again to collapse.',
+      cardTapToConnect: 'Tap to sign in',
+      cardTapToCollapse: 'Hide sign-in',
+      cardConnectedTag: 'Connected',
+      cardLocalHint: 'Drop files below',
+      collapsePanelBtn: 'Close panel',
+      vaultTitle: 'Browser Local Vault (Local-First)',
+      vaultSubtitle: 'All listening history, snapshots, and live sync records stay inside your browser IndexedDB with zero server database storage.',
+      vaultBadgeIdb: 'IndexedDB Active',
+      vaultBadgeFallback: 'LocalStorage Fallback',
+      exportBackupBtn: 'Export Local Backup (.json)',
+      importBackupBtn: 'Restore Backup File',
+      backupExportedToast: 'Exported your full local dataset and platform snapshots as a JSON backup.',
+      backupRestoredPrefix: 'Restored',
+      backupRestoredSuffix: 'listening plays into your browser vault.',
+      backupInvalidErr: 'Invalid or corrupted backup file. Please select a MusicReport .json backup.',
       recordsCountSuffix: 'plays',
       dropzoneTitle: 'Drop or Choose Listening Export Files',
       dropzoneSubtitle: 'Select multiple .json or .csv files at once (e.g. yearly Spotify Streaming_History_Audio_*.json shards).',
@@ -750,6 +1022,124 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       overviewShelfSubtitle: 'Tap any cover to shift the global SPEC_2025 palette from its artwork color',
       manageLink: 'Manage Sync',
     },
+    spotify: {
+      cardTitle: 'Spotify Live Sync (OAuth 2.0 PKCE)',
+      cardSubtitle: 'Sign in with Spotify to fetch recently played tracks, Top Tracks & Artists, and library genre insights.',
+      connectedBadge: 'Connected',
+      previewBadge: 'UI Preview',
+      readyBadge: 'Token Ready',
+      notConfiguredBadge: 'OAuth Pending',
+      connectBtn: 'Sign in with Spotify',
+      connectingBtn: 'Redirecting to Spotify...',
+      syncNowBtn: 'Sync Now',
+      previewBtn: 'Preview UI',
+      disconnectBtn: 'Disconnect',
+      accountPrefix: 'Account',
+      planPremium: 'Premium',
+      planFree: 'Free',
+      regionPrefix: 'Region',
+      lastSyncedPrefix: 'Last synced',
+      savedTracksPrefix: 'Liked Songs',
+      songsUnit: 'songs',
+      timeRangeLabel: 'Ranking Window',
+      ranges: {
+        short_term: 'Last 4 Weeks',
+        medium_term: 'Last 6 Months',
+        long_term: 'All Time',
+      },
+      apiScopeNote:
+        'Spotify Web API requests user-read-recently-played (last 50 plays), user-top-read (short/medium/long term tracks & artists), and user-library-read. Import your Extended Streaming History JSON below for full multi-year minute totals.',
+      uiPendingNotice:
+        'Spotify OAuth backend is coming next — tap "Preview UI" to explore the connected interface, or pre-fill credentials below.',
+      topShelfTitle: 'Spotify Top Tracks',
+      topShelfHint: 'Tap any artwork to apply its color to the global SPEC_2025 Expressive theme',
+      overviewShelfTitle: 'Spotify Top Tracks',
+      overviewShelfSubtitle: 'Tap any cover to shift the global SPEC_2025 palette from its artwork color',
+      manageLink: 'Manage Sync',
+      setupTitle: 'Server Credential Setup (.env.local)',
+      setupSteps: [
+        '1. Create an app at developer.spotify.com/dashboard and add http://localhost:3000/api/spotify/callback to Redirect URIs.',
+        '2. Copy .env.example to .env.local and fill in NEXT_PUBLIC_SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, and NEXT_PUBLIC_SPOTIFY_REDIRECT_URI.',
+        '3. Once /api/spotify/callback is wired up, the client will exchange an OAuth 2.0 PKCE code for a short-lived Access Token.',
+      ],
+      manualTokenToggle: 'Or paste a Spotify Access Token manually to test',
+      manualTokenPlaceholder: 'Paste Bearer Access Token (BQD...)...',
+      previewSyncedToast: 'Loaded Spotify connected UI preview (try switching windows or tapping covers)',
+      syncedOkPrefix: 'Synced Spotify live data (added',
+      syncedOkSuffix: 'plays to browser vault)',
+      sessionReadyBadge: 'OAuth Session Ready',
+    },
+    netease: {
+      cardTitle: 'NetEase Cloud Music (QR / SMS / Cookie)',
+      cardSubtitle: 'Sign in via NetEase QR scan, phone SMS, or UID / MUSIC_U cookie to sync weekly and all-time Top 100 rankings.',
+      connectedBadge: 'Connected',
+      previewBadge: 'UI Preview',
+      qrWaitingBadge: 'Awaiting Scan',
+      notConnectedBadge: 'Sign-In Needed',
+      syncNowBtn: 'Sync Now',
+      previewBtn: 'Preview UI',
+      disconnectBtn: 'Disconnect',
+      accountPrefix: 'Nickname',
+      uidPrefix: 'UID',
+      listenCountPrefix: 'Listened',
+      songsUnit: 'songs',
+      lastSyncedPrefix: 'Last synced',
+      tabsAria: 'NetEase sign-in method',
+      tabs: {
+        qr: 'QR Scan',
+        phone: 'Phone SMS',
+        cookie: 'UID / Cookie',
+      },
+      qrGenerateBtn: 'Generate QR',
+      qrRefreshBtn: 'Refresh QR',
+      qrSimScanBtn: 'Simulate Scan',
+      qrInstructionTitle: 'Scan with the NetEase Cloud Music App',
+      qrInstructionBody: 'Open Discover -> Scan in the NetEase mobile app to authorize and sync your 7-day and all-time listening rankings.',
+      qrExpiresPrefix: 'Expires in',
+      countryCodeAria: 'Country dialing code',
+      phonePlaceholder: 'Bound phone number',
+      codePlaceholder: '6-digit SMS code',
+      sendCodeBtn: 'Send Code',
+      resendCodeSuffix: 's resend',
+      phoneLoginBtn: 'Sign in & Connect',
+      phoneInvalidErr: 'Please enter a valid phone number (at least 6 digits).',
+      codeSentNotice: 'UI Demo: Resend timer started. Real SMS delivery will activate once the backend route is wired.',
+      uidLabel: 'NetEase User UID',
+      uidPlaceholder: 'e.g. 32953014 (the id param from your profile URL)',
+      uidHint: 'If your listening rankings are public, UID alone can fetch weekly and all-time Top 100 without a password.',
+      cookieLabel: 'MUSIC_U Cookie (optional, for private rankings & liked playlists)',
+      cookiePlaceholder: 'Paste MUSIC_U=... cookie value',
+      cookieLoginBtn: 'Connect & Fetch Rankings',
+      uidOrCookieRequiredErr: 'Please enter either a NetEase UID or a MUSIC_U cookie.',
+      rankTypeLabel: 'Ranking Window',
+      rankWeek: 'Last 7 Days Top 100',
+      rankAll: 'All-Time Top 100',
+      playsSuffix: 'plays',
+      apiScopeNote:
+        'NetEase APIs provide /user/record (weekly and all-time Top 100 play counts) and playlist snapshots; pair with local JSON / CSV import below for exact timestamped timelines.',
+      uiPendingNotice:
+        'NetEase backend proxy is coming next — switched to the connected UI preview so you can test ranking toggles and dynamic cover theming.',
+      topShelfTitle: 'NetEase Top Listening Rankings',
+      topShelfHint: 'Tap any artwork to apply its color to the global SPEC_2025 Expressive theme',
+      overviewShelfTitle: 'NetEase Top Rankings',
+      overviewShelfSubtitle: 'Tap any cover to shift the global SPEC_2025 palette from its artwork color',
+      manageLink: 'Manage Sync',
+      setupTitle: 'Server API Setup (.env.local)',
+      setupSteps: [
+        '1. Built-in NetEase weapi encryption is active out of the box—QR Scan, Phone SMS, and UID / Cookie sync all work directly with zero external backend.',
+        '2. Optionally set NETEASE_API_BASE_URL in .env.local (e.g. your own NeteaseCloudMusicApi instance) to route requests through a proxy if needed.',
+        '3. Session credentials stay encrypted via AES-256-GCM inside your browser HttpOnly cookie, and synced tracks live only in your local IndexedDB.',
+      ],
+      previewSyncedToast: 'Loaded NetEase connected UI preview (try switching weekly/all-time or tapping covers)',
+      syncedOkPrefix: 'Synced NetEase rankings (saved',
+      syncedOkSuffix: 'plays to browser vault)',
+      sessionReadyBadge: 'NetEase Session Ready',
+      proxyNeededHint: 'QR and SMS login require NETEASE_API_BASE_URL; you can also switch to "UID / Cookie" for direct sync, or tap "Preview UI".',
+      directUidReadyBadge: 'Live Auth Ready',
+      qrScannedBadge: 'Scanned · Confirm',
+      qrScannedHint: 'QR scanned! Tap "Confirm" in your NetEase mobile app to finish signing in...',
+      qrLoadingLabel: 'Generating QR...',
+    },
   },
 };
 
@@ -819,6 +1209,16 @@ export function localizeDemoSourceMeta(
     return locale === 'zh'
       ? { fileName, detectedFormatLabel }
       : { fileName: 'Apple Music Live Sync', detectedFormatLabel: 'MusicKit JS v3 Live Sync' };
+  }
+  if (id === 'live_spotify') {
+    return locale === 'zh'
+      ? { fileName, detectedFormatLabel }
+      : { fileName: 'Spotify Live Sync', detectedFormatLabel: 'Spotify Web API Live Sync' };
+  }
+  if (id === 'live_netease') {
+    return locale === 'zh'
+      ? { fileName, detectedFormatLabel }
+      : { fileName: 'NetEase Cloud Live Sync', detectedFormatLabel: 'NetEase Top 100 Live Sync' };
   }
   if (locale === 'zh') return { fileName, detectedFormatLabel };
   if (id === 'demo_spotify') {

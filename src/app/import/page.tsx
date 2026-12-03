@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle,
   ChevronDown,
   ChevronUp,
+  Close,
   Database,
   Delete,
   Download,
@@ -16,11 +17,14 @@ import {
   LibraryAdded,
   Refresh,
   Sparkle,
+  Storage,
 } from 'yoin-symbols/react';
 import { AppleMusicConnectCard } from '@/components/apple-music/AppleMusicConnectCard';
+import { NeteaseConnectCard } from '@/components/netease/NeteaseConnectCard';
 import { useI18n } from '@/components/providers/I18nProvider';
 import { useMusicReport } from '@/components/providers/MusicReportProvider';
 import { useYoinTheme } from '@/components/providers/YoinThemeProvider';
+import { SpotifyConnectCard } from '@/components/spotify/SpotifyConnectCard';
 import { MaterialShape } from '@/components/yoin/MaterialShape';
 import { SegmentedList, SegmentedRow } from '@/components/yoin/SegmentedList';
 import { YoinMotion } from '@/design/motion';
@@ -44,15 +48,50 @@ const SERVICE_SHAPES: { id: ServiceId; shape: MaterialShapeName }[] = [
 ];
 
 export default function ImportPage() {
-  const { sources, records, isDemo, importRecords, removeSource, resetToDemo } = useMusicReport();
+  const {
+    sources,
+    records,
+    isDemo,
+    storageBackend,
+    appleMusicSnapshot,
+    spotifySnapshot,
+    neteaseSnapshot,
+    importRecords,
+    removeSource,
+    resetToDemo,
+    exportBackupJson,
+    importBackupJson,
+  } = useMusicReport();
   const { dark, activeSeed } = useYoinTheme();
   const { locale, t } = useI18n();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const backupInputRef = useRef<HTMLInputElement>(null);
+  const dropzoneRef = useRef<HTMLDivElement>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [dropzonePulse, setDropzonePulse] = useState(false);
   const [staged, setStaged] = useState<StagedImport[]>([]);
   const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [openGuide, setOpenGuide] = useState<ServiceId | null>('spotify');
+  const [activePlatform, setActivePlatform] = useState<'spotify' | 'apple_music' | 'netease' | null>(null);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash;
+      if (hash === '#apple-music') setActivePlatform('apple_music');
+      else if (hash === '#spotify') setActivePlatform('spotify');
+      else if (hash === '#netease') setActivePlatform('netease');
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
+
+  useEffect(() => {
+    if (!dropzonePulse) return;
+    const timer = window.setTimeout(() => setDropzonePulse(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [dropzonePulse]);
 
   const countByService = useMemo(() => {
     const map: Record<ServiceId, number> = { spotify: 0, apple_music: 0, netease: 0, custom: 0 };
@@ -140,6 +179,35 @@ export default function ImportPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportBackup = () => {
+    triggerHaptic('medium');
+    const json = exportBackupJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `musicreport-backup-${dateStamp}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatusMessage({ kind: 'ok', text: t.importPage.backupExportedToast });
+  };
+
+  const handleRestoreBackup = async (file: File) => {
+    try {
+      const content = await file.text();
+      const { recordCount } = importBackupJson(content);
+      triggerHaptic('success', { force: true });
+      setStatusMessage({
+        kind: 'ok',
+        text: `${t.importPage.backupRestoredPrefix} ${recordCount.toLocaleString()} ${t.importPage.backupRestoredSuffix}`,
+      });
+    } catch {
+      triggerHaptic('error', { force: true });
+      setStatusMessage({ kind: 'err', text: t.importPage.backupInvalidErr });
+    }
+  };
+
   return (
     <div className="space-y-5 sm:space-y-7">
       <section>
@@ -149,58 +217,153 @@ export default function ImportPage() {
         </p>
       </section>
 
-      {/* Primary Live Login Integration: Apple MusicKit JS v3 */}
-      <AppleMusicConnectCard />
+      {/* Yoin Service Selector Cards Row (tap to expand platform login card below) */}
+      <section className="space-y-3">
+        <p className="text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
+          {t.importPage.serviceSelectorHint}
+        </p>
 
-      {/* Yoin Service Cards Row (harmonized custom hues per SettingsColors.kt) */}
-      <section className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
-        {SERVICE_SHAPES.map((card) => {
-          const label = getServiceLabel(card.id, locale);
-          const tone = getServiceTone(card.id, activeSeed.h, dark);
-          const count = countByService[card.id] ?? 0;
-          const active = count > 0;
+        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
+          {SERVICE_SHAPES.map((card) => {
+            const label = getServiceLabel(card.id, locale);
+            const tone = getServiceTone(card.id, activeSeed.h, dark);
+            const count = countByService[card.id] ?? 0;
+            const active = count > 0;
+            const isSelected = activePlatform === card.id;
+            const isLiveConnected =
+              card.id === 'spotify'
+                ? Boolean(spotifySnapshot)
+                : card.id === 'apple_music'
+                  ? Boolean(appleMusicSnapshot)
+                  : card.id === 'netease'
+                    ? Boolean(neteaseSnapshot)
+                    : false;
+            const highlighted = isSelected || active || isLiveConnected;
 
-          return (
-            <div
-              key={card.id}
-              className="flex min-h-[174px] w-[220px] shrink-0 snap-start flex-col justify-between rounded-[20px] p-4 sm:w-auto"
-              style={{
-                background: active ? tone.container : 'var(--surfaceContainerLow)',
-                color: active ? tone.onContainer : 'var(--onSurface)',
-              }}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <MaterialShape shape={card.shape} size={44} fill={tone.accent}>
-                  <span className="text-[14px] font-bold" style={{ color: tone.onAccent }}>
-                    {label.slice(0, 1)}
-                  </span>
-                </MaterialShape>
-                <span
-                  className="tabular-nums rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            return (
+              <motion.button
+                key={card.id}
+                type="button"
+                whileTap={{ scale: 0.975 }}
+                transition={YoinMotion.expressiveFastSpatial}
+                aria-expanded={card.id === 'custom' ? undefined : isSelected}
+                onClick={() => {
+                  if (card.id === 'custom') {
+                    triggerHaptic('light');
+                    setActivePlatform(null);
+                    setDropzonePulse(true);
+                    dropzoneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                  }
+                  const target = card.id;
+                  triggerHaptic('selection');
+                  setActivePlatform((prev) => (prev === target ? null : target));
+                }}
+                className="flex min-h-[188px] w-[228px] shrink-0 cursor-pointer snap-start flex-col justify-between rounded-[20px] p-4 text-left transition-colors sm:w-auto"
+                style={{
+                  background: highlighted ? tone.container : 'var(--surfaceContainerLow)',
+                  color: highlighted ? tone.onContainer : 'var(--onSurface)',
+                  outline: isSelected ? `2px solid ${tone.accent}` : '2px solid transparent',
+                  outlineOffset: '-2px',
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <MaterialShape shape={card.shape} size={44} fill={tone.accent}>
+                    <span className="text-[14px] font-bold" style={{ color: tone.onAccent }}>
+                      {label.slice(0, 1)}
+                    </span>
+                  </MaterialShape>
+                  <div className="flex flex-col items-end gap-1">
+                    {isLiveConnected ? (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{ background: tone.accent, color: tone.onAccent }}
+                      >
+                        <CheckCircle size={11} />
+                        <span>{t.importPage.cardConnectedTag}</span>
+                      </span>
+                    ) : null}
+                    <span
+                      className="tabular-nums rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        background: highlighted
+                          ? 'color-mix(in oklab, currentColor 14%, transparent)'
+                          : 'var(--surfaceContainerHighest)',
+                        color: highlighted ? tone.onContainer : 'var(--onSurfaceVariant)',
+                      }}
+                    >
+                      {count.toLocaleString()} {t.importPage.recordsCountSuffix}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="text-[16px] font-semibold">{label}</div>
+                  <div className="mt-0.5 text-[12px] opacity-80">{t.services.cardDescriptions[card.id]}</div>
+                  <div className="mt-2 truncate text-[11px] opacity-65">{t.services.cardFormats[card.id]}</div>
+                </div>
+
+                <div
+                  className="mt-3 flex items-center justify-between pt-2 text-[12px] font-semibold"
                   style={{
-                    background: active
-                      ? 'color-mix(in oklab, currentColor 14%, transparent)'
-                      : 'var(--surfaceContainerHighest)',
-                    color: active ? tone.onContainer : 'var(--onSurfaceVariant)',
+                    borderTop: '1px solid color-mix(in oklab, currentColor 12%, transparent)',
+                    color: card.id === 'custom' ? 'var(--onSurfaceVariant)' : tone.accent,
                   }}
                 >
-                  {count.toLocaleString()} {t.importPage.recordsCountSuffix}
-                </span>
-              </div>
+                  <span>
+                    {card.id === 'custom'
+                      ? t.importPage.cardLocalHint
+                      : isSelected
+                        ? t.importPage.cardTapToCollapse
+                        : t.importPage.cardTapToConnect}
+                  </span>
+                  {isSelected ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
 
-              <div className="mt-4">
-                <div className="text-[16px] font-semibold">{label}</div>
-                <div className="mt-0.5 text-[12px] opacity-80">{t.services.cardDescriptions[card.id]}</div>
-                <div className="mt-2 truncate text-[11px] opacity-65">{t.services.cardFormats[card.id]}</div>
+        {/* Pop-out Login Card for the selected streaming platform */}
+        <AnimatePresence mode="wait">
+          {activePlatform !== null ? (
+            <motion.div
+              key={activePlatform}
+              initial={{ opacity: 0, y: -12, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.985 }}
+              transition={YoinMotion.expressiveDefaultSpatial}
+              className="space-y-2 pt-1"
+            >
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setActivePlatform(null);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium transition-colors"
+                  style={{
+                    background: 'var(--surfaceContainerHigh)',
+                    color: 'var(--onSurfaceVariant)',
+                  }}
+                >
+                  <Close size={14} />
+                  <span>{t.importPage.collapsePanelBtn}</span>
+                </button>
               </div>
-            </div>
-          );
-        })}
+              {activePlatform === 'spotify' ? <SpotifyConnectCard /> : null}
+              {activePlatform === 'apple_music' ? <AppleMusicConnectCard /> : null}
+              {activePlatform === 'netease' ? <NeteaseConnectCard /> : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </section>
 
       {/* Drag & Drop File Zone */}
       <section>
         <div
+          ref={dropzoneRef}
           onDragOver={(e) => {
             e.preventDefault();
             setDragActive(true);
@@ -213,8 +376,8 @@ export default function ImportPage() {
           }}
           className="flex flex-col items-center justify-center rounded-[28px] border-2 border-dashed p-8 text-center transition-colors"
           style={{
-            borderColor: dragActive ? 'var(--primary)' : 'var(--outlineVariant)',
-            background: dragActive ? 'var(--wash)' : 'var(--surfaceContainerLow)',
+            borderColor: dragActive || dropzonePulse ? 'var(--primary)' : 'var(--outlineVariant)',
+            background: dragActive || dropzonePulse ? 'var(--wash)' : 'var(--surfaceContainerLow)',
           }}
         >
           <MaterialShape shape="Cookie9Sided" size={60} fill="var(--primaryContainer)">
@@ -389,6 +552,81 @@ export default function ImportPage() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* Browser Local Vault (IndexedDB + Portable JSON Backup) */}
+      <section
+        className="flex flex-col justify-between gap-4 rounded-[24px] p-5 sm:flex-row sm:items-center"
+        style={{ background: 'var(--surfaceContainerLow)' }}
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+            style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
+          >
+            <Storage size={19} />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-rond text-[17px] font-semibold">{t.importPage.vaultTitle}</h3>
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                style={{
+                  background:
+                    storageBackend === 'indexeddb'
+                      ? 'var(--secondaryContainer)'
+                      : 'var(--surfaceContainerHighest)',
+                  color:
+                    storageBackend === 'indexeddb'
+                      ? 'var(--onSecondaryContainer)'
+                      : 'var(--onSurfaceVariant)',
+                }}
+              >
+                {storageBackend === 'indexeddb'
+                  ? t.importPage.vaultBadgeIdb
+                  : t.importPage.vaultBadgeFallback}
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] leading-relaxed" style={{ color: 'var(--onSurfaceVariant)' }}>
+              {t.importPage.vaultSubtitle}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <input
+            ref={backupInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleRestoreBackup(file);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
+            style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
+          >
+            <Download size={15} />
+            <span>{t.importPage.exportBackupBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              backupInputRef.current?.click();
+            }}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-transform active:scale-[0.97]"
+            style={{ background: 'var(--surfaceContainerHigh)', color: 'var(--onSurface)' }}
+          >
+            <LibraryAdd size={15} />
+            <span>{t.importPage.importBackupBtn}</span>
+          </button>
         </div>
       </section>
 

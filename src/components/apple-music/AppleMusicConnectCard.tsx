@@ -50,7 +50,6 @@ export function AppleMusicConnectCard() {
       .then((res) => {
         if (!cancelled) {
           setTokenStatus(res);
-          if (!res.configured) setShowSetup(true);
         }
       })
       .catch(() => {

@@ -13,20 +13,28 @@ import type {
   ReportFilter,
   TimeRangeFilter,
 } from '@/lib/music/types';
-
-interface StoredState {
-  isDemo: boolean;
-  records: PlayRecord[];
-  sources: ImportedSourceMeta[];
-}
+import { replaceNeteaseLiveRecords } from '@/lib/netease/transform';
+import type { NeteaseLiveSnapshot } from '@/lib/netease/types';
+import { mergeSpotifyLiveRecords } from '@/lib/spotify/transform';
+import type { SpotifyLiveSnapshot } from '@/lib/spotify/types';
+import { parseBackupBundle, serializeBackupBundle } from '@/lib/storage/backup';
+import {
+  clearBrowserState,
+  loadBrowserState,
+  saveBrowserState,
+  type BrowserStorageBackend,
+} from '@/lib/storage/browserDb';
 
 interface MusicReportContextValue {
   records: PlayRecord[];
   sources: ImportedSourceMeta[];
   isDemo: boolean;
+  storageBackend: BrowserStorageBackend;
   filter: ReportFilter;
   report: MusicReport;
   appleMusicSnapshot: AppleMusicLiveSnapshot | null;
+  spotifySnapshot: SpotifyLiveSnapshot | null;
+  neteaseSnapshot: NeteaseLiveSnapshot | null;
   setTimeRange: (range: TimeRangeFilter) => void;
   setSourceFilter: (source: 'all' | MusicSource) => void;
   importRecords: (
@@ -39,14 +47,25 @@ interface MusicReportContextValue {
     incomingRecords: PlayRecord[]
   ) => { addedCount: number };
   disconnectAppleMusic: () => void;
+  saveSpotifySnapshot: (snapshot: SpotifyLiveSnapshot) => void;
+  applySpotifySync: (
+    snapshot: SpotifyLiveSnapshot,
+    incomingRecords: PlayRecord[]
+  ) => { addedCount: number };
+  disconnectSpotify: () => void;
+  saveNeteaseSnapshot: (snapshot: NeteaseLiveSnapshot) => void;
+  applyNeteaseSync: (
+    snapshot: NeteaseLiveSnapshot,
+    incomingRecords: PlayRecord[]
+  ) => { addedCount: number };
+  disconnectNetease: () => void;
   removeSource: (sourceId: string) => void;
   resetToDemo: () => void;
+  exportBackupJson: () => string;
+  importBackupJson: (rawJson: string) => { recordCount: number; sourceCount: number };
 }
 
 const MusicReportContext = createContext<MusicReportContextValue | null>(null);
-
-const STORAGE_KEY = 'musicreport_dataset_v1';
-const STORAGE_KEY_APPLE_LIVE = 'musicreport_apple_live_v1';
 
 const DEMO_RECORDS = buildDemoRecords();
 const DEMO_SOURCES: ImportedSourceMeta[] = [
@@ -63,56 +82,65 @@ const DEMO_SOURCES: ImportedSourceMeta[] = [
 
 export function MusicReportProvider({ children }: { children: React.ReactNode }) {
   const [isDemo, setIsDemo] = useState(true);
+  const [storageBackend, setStorageBackend] = useState<BrowserStorageBackend>('indexeddb');
   const [records, setRecords] = useState<PlayRecord[]>(DEMO_RECORDS);
   const [sources, setSources] = useState<ImportedSourceMeta[]>(DEMO_SOURCES);
   const [appleMusicSnapshot, setAppleMusicSnapshot] = useState<AppleMusicLiveSnapshot | null>(null);
+  const [spotifySnapshot, setSpotifySnapshot] = useState<SpotifyLiveSnapshot | null>(null);
+  const [neteaseSnapshot, setNeteaseSnapshot] = useState<NeteaseLiveSnapshot | null>(null);
   const [filter, setFilter] = useState<ReportFilter>({ range: 'all', source: 'all' });
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StoredState;
-        if (Array.isArray(parsed.records) && parsed.records.length > 0 && !parsed.isDemo) {
-          setIsDemo(false);
-          setRecords(parsed.records);
-          setSources(Array.isArray(parsed.sources) ? parsed.sources : []);
+    let cancelled = false;
+    loadBrowserState()
+      .then(({ state, backend }) => {
+        if (cancelled) return;
+        setStorageBackend(backend);
+        if (state) {
+          if (!state.isDemo && state.records.length > 0) {
+            setIsDemo(false);
+            setRecords(state.records);
+            setSources(state.sources);
+          }
+          if (state.appleMusicSnapshot) setAppleMusicSnapshot(state.appleMusicSnapshot);
+          if (state.spotifySnapshot) setSpotifySnapshot(state.spotifySnapshot);
+          if (state.neteaseSnapshot) setNeteaseSnapshot(state.neteaseSnapshot);
         }
-      }
-      const rawApple = localStorage.getItem(STORAGE_KEY_APPLE_LIVE);
-      if (rawApple) {
-        const parsedApple = JSON.parse(rawApple) as AppleMusicLiveSnapshot;
-        if (parsedApple && typeof parsedApple.syncedAt === 'number') {
-          setAppleMusicSnapshot(parsedApple);
-        }
-      }
-    } catch {
-      // Ignore invalid persisted state
-    }
-    setHydrated(true);
+      })
+      .finally(() => {
+        if (!cancelled) setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      if (isDemo) {
-        localStorage.removeItem(STORAGE_KEY);
-      } else {
-        const payload = JSON.stringify({ isDemo, records: records.slice(0, 12000), sources });
-        if (payload.length < 4_200_000) {
-          localStorage.setItem(STORAGE_KEY, payload);
-        }
+    const hasAnyState =
+      !isDemo ||
+      Boolean(appleMusicSnapshot) ||
+      Boolean(spotifySnapshot) ||
+      Boolean(neteaseSnapshot);
+
+    const timer = window.setTimeout(() => {
+      if (!hasAnyState) {
+        void clearBrowserState();
+        return;
       }
-      if (appleMusicSnapshot) {
-        localStorage.setItem(STORAGE_KEY_APPLE_LIVE, JSON.stringify(appleMusicSnapshot));
-      } else {
-        localStorage.removeItem(STORAGE_KEY_APPLE_LIVE);
-      }
-    } catch {
-      // Ignore storage quota exceeded errors
-    }
-  }, [isDemo, records, sources, appleMusicSnapshot, hydrated]);
+      void saveBrowserState({
+        isDemo,
+        records: isDemo ? [] : records,
+        sources: isDemo ? [] : sources,
+        appleMusicSnapshot,
+        spotifySnapshot,
+        neteaseSnapshot,
+      });
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [isDemo, records, sources, appleMusicSnapshot, spotifySnapshot, neteaseSnapshot, hydrated]);
 
   const setTimeRange = useCallback((range: TimeRangeFilter) => {
     setFilter((prev) => ({ ...prev, range }));
@@ -160,49 +188,114 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     [isDemo]
   );
 
-  const applyAppleMusicSync = useCallback(
-    (snapshot: AppleMusicLiveSnapshot, incomingRecords: PlayRecord[]) => {
-      setAppleMusicSnapshot(snapshot);
-
-      const baseRecords = isDemo ? [] : records;
-      const { merged, addedCount } = mergeAppleMusicLiveRecords(baseRecords, incomingRecords);
-
-      const liveAppleCount = merged.filter((r) => r.datasetId === 'live_apple_music').length;
+  const commitLiveSourceRecords = useCallback(
+    (
+      datasetId: string,
+      merged: PlayRecord[],
+      meta: Omit<ImportedSourceMeta, 'id' | 'recordCount' | 'skippedRows'>
+    ) => {
+      const liveCount = merged.filter((r) => r.datasetId === datasetId).length;
       const liveMeta: ImportedSourceMeta = {
-        id: 'live_apple_music',
-        fileName: 'Apple Music 实时同步',
-        source: 'apple_music',
-        detectedFormatLabel: 'MusicKit JS v3 Live Sync',
-        recordCount: liveAppleCount,
+        ...meta,
+        id: datasetId,
+        recordCount: liveCount,
         skippedRows: 0,
-        importedAt: snapshot.syncedAt,
       };
 
       setIsDemo(false);
       setRecords(merged);
       setSources((prev) => {
-        const withoutOldLive = isDemo ? [] : prev.filter((s) => s.id !== 'live_apple_music');
+        const withoutOldLive = isDemo ? [] : prev.filter((s) => s.id !== datasetId);
         return [liveMeta, ...withoutOldLive];
       });
       if (isDemo) {
         setFilter({ range: 'all', source: 'all' });
       }
+    },
+    [isDemo]
+  );
+
+  const applyAppleMusicSync = useCallback(
+    (snapshot: AppleMusicLiveSnapshot, incomingRecords: PlayRecord[]) => {
+      setAppleMusicSnapshot(snapshot);
+      const baseRecords = isDemo ? [] : records;
+      const { merged, addedCount } = mergeAppleMusicLiveRecords(baseRecords, incomingRecords);
+
+      commitLiveSourceRecords('live_apple_music', merged, {
+        fileName: 'Apple Music 实时同步',
+        source: 'apple_music',
+        detectedFormatLabel: 'MusicKit JS v3 Live Sync',
+        importedAt: snapshot.syncedAt,
+      });
 
       return { addedCount };
     },
-    [isDemo, records]
+    [commitLiveSourceRecords, isDemo, records]
   );
 
   const disconnectAppleMusic = useCallback(() => {
     setAppleMusicSnapshot(null);
   }, []);
 
+  const saveSpotifySnapshot = useCallback((snapshot: SpotifyLiveSnapshot) => {
+    setSpotifySnapshot(snapshot);
+  }, []);
+
+  const applySpotifySync = useCallback(
+    (snapshot: SpotifyLiveSnapshot, incomingRecords: PlayRecord[]) => {
+      setSpotifySnapshot(snapshot);
+      const baseRecords = isDemo ? [] : records;
+      const { merged, addedCount } = mergeSpotifyLiveRecords(baseRecords, incomingRecords);
+
+      commitLiveSourceRecords('live_spotify', merged, {
+        fileName: 'Spotify 实时同步',
+        source: 'spotify',
+        detectedFormatLabel: 'Spotify Web API Live Sync',
+        importedAt: snapshot.syncedAt,
+      });
+
+      return { addedCount };
+    },
+    [commitLiveSourceRecords, isDemo, records]
+  );
+
+  const disconnectSpotify = useCallback(() => {
+    setSpotifySnapshot(null);
+  }, []);
+
+  const saveNeteaseSnapshot = useCallback((snapshot: NeteaseLiveSnapshot) => {
+    setNeteaseSnapshot(snapshot);
+  }, []);
+
+  const applyNeteaseSync = useCallback(
+    (snapshot: NeteaseLiveSnapshot, incomingRecords: PlayRecord[]) => {
+      setNeteaseSnapshot(snapshot);
+      const baseRecords = isDemo ? [] : records;
+      const { merged, addedCount } = replaceNeteaseLiveRecords(baseRecords, incomingRecords);
+
+      commitLiveSourceRecords('live_netease', merged, {
+        fileName: '网易云音乐实时同步',
+        source: 'netease',
+        detectedFormatLabel: 'NetEase Top 100 Live Sync',
+        importedAt: snapshot.syncedAt,
+      });
+
+      return { addedCount };
+    },
+    [commitLiveSourceRecords, isDemo, records]
+  );
+
+  const disconnectNetease = useCallback(() => {
+    setNeteaseSnapshot(null);
+  }, []);
+
   const removeSource = useCallback(
     (sourceId: string) => {
       if (isDemo) return;
-      if (sourceId === 'live_apple_music') {
-        setAppleMusicSnapshot(null);
-      }
+      if (sourceId === 'live_apple_music') setAppleMusicSnapshot(null);
+      if (sourceId === 'live_spotify') setSpotifySnapshot(null);
+      if (sourceId === 'live_netease') setNeteaseSnapshot(null);
+
       const nextSources = sources.filter((s) => s.id !== sourceId);
       if (nextSources.length === 0) {
         setIsDemo(true);
@@ -220,9 +313,57 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
   const resetToDemo = useCallback(() => {
     setIsDemo(true);
     setAppleMusicSnapshot(null);
+    setSpotifySnapshot(null);
+    setNeteaseSnapshot(null);
     setRecords(DEMO_RECORDS);
     setSources(DEMO_SOURCES);
     setFilter({ range: 'all', source: 'all' });
+    void clearBrowserState();
+  }, []);
+
+  const exportBackupJson = useCallback(() => {
+    return serializeBackupBundle({
+      isDemo,
+      records: isDemo ? [] : records,
+      sources: isDemo ? [] : sources,
+      appleMusicSnapshot,
+      spotifySnapshot,
+      neteaseSnapshot,
+    });
+  }, [appleMusicSnapshot, isDemo, neteaseSnapshot, records, sources, spotifySnapshot]);
+
+  const importBackupJson = useCallback((rawJson: string) => {
+    const restored = parseBackupBundle(rawJson);
+    const hasRecords = restored.records.length > 0 && !restored.isDemo;
+
+    setIsDemo(!hasRecords);
+    setRecords(hasRecords ? restored.records : DEMO_RECORDS);
+    setSources(
+      hasRecords
+        ? restored.sources.length > 0
+          ? restored.sources
+          : [
+              {
+                id: 'restored_backup',
+                fileName: 'Restored Backup',
+                source: 'custom',
+                detectedFormatLabel: 'MusicReport Backup',
+                recordCount: restored.records.length,
+                skippedRows: 0,
+                importedAt: Date.now(),
+              },
+            ]
+        : DEMO_SOURCES
+    );
+    setAppleMusicSnapshot(restored.appleMusicSnapshot);
+    setSpotifySnapshot(restored.spotifySnapshot);
+    setNeteaseSnapshot(restored.neteaseSnapshot);
+    setFilter({ range: 'all', source: 'all' });
+
+    return {
+      recordCount: restored.records.length,
+      sourceCount: restored.sources.length,
+    };
   }, []);
 
   const reportReferenceNow = useMemo(() => {
@@ -240,31 +381,53 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       records,
       sources,
       isDemo,
+      storageBackend,
       filter,
       report,
       appleMusicSnapshot,
+      spotifySnapshot,
+      neteaseSnapshot,
       setTimeRange,
       setSourceFilter,
       importRecords,
       applyAppleMusicSync,
       disconnectAppleMusic,
+      saveSpotifySnapshot,
+      applySpotifySync,
+      disconnectSpotify,
+      saveNeteaseSnapshot,
+      applyNeteaseSync,
+      disconnectNetease,
       removeSource,
       resetToDemo,
+      exportBackupJson,
+      importBackupJson,
     }),
     [
       records,
       sources,
       isDemo,
+      storageBackend,
       filter,
       report,
       appleMusicSnapshot,
+      spotifySnapshot,
+      neteaseSnapshot,
       setTimeRange,
       setSourceFilter,
       importRecords,
       applyAppleMusicSync,
       disconnectAppleMusic,
+      saveSpotifySnapshot,
+      applySpotifySync,
+      disconnectSpotify,
+      saveNeteaseSnapshot,
+      applyNeteaseSync,
+      disconnectNetease,
       removeSource,
       resetToDemo,
+      exportBackupJson,
+      importBackupJson,
     ]
   );
 

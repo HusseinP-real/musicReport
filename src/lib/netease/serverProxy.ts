@@ -1,0 +1,64 @@
+export const NETEASE_SESSION_COOKIE = 'mr_netease_session';
+
+export interface NeteaseSessionCookiePayload {
+  uid?: string;
+  musicU?: string;
+  rawCookie?: string;
+}
+
+export function getNeteaseProxyBase(): string | null {
+  const raw = process.env.NETEASE_API_BASE_URL?.trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return raw.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+export function extractMusicU(rawCookieInput: string | undefined | null): string | undefined {
+  if (!rawCookieInput) return undefined;
+  const trimmed = rawCookieInput.trim();
+  if (!trimmed) return undefined;
+
+  const match = trimmed.match(/MUSIC_U=([^;\s]+)/i);
+  if (match?.[1]) return match[1].trim();
+
+  if (!trimmed.includes('=') && !trimmed.includes(';')) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+export async function proxyNeteaseGet<T>(
+  baseUrl: string,
+  path: string,
+  params: Record<string, string | number | undefined>,
+  cookieHeader?: string
+): Promise<T> {
+  const url = new URL(`${baseUrl}${path.startsWith('/') ? path : `/${path}`}`);
+  for (const [key, val] of Object.entries(params)) {
+    if (val !== undefined && val !== '') {
+      url.searchParams.set(key, String(val));
+    }
+  }
+  if (cookieHeader) {
+    url.searchParams.set('cookie', cookieHeader);
+  }
+
+  const res = await fetch(url.toString(), {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+    },
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    throw new Error(`NetEase proxy returned HTTP ${res.status}`);
+  }
+  return (await res.json()) as T;
+}

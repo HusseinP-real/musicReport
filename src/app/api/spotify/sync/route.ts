@@ -1,0 +1,159 @@
+import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
+import {
+  buildCookieOptions,
+  sealSessionPayload,
+  unsealSessionPayload,
+} from '@/lib/server/sessionCookie';
+import {
+  getSpotifyServerCredentials,
+  normalizeSpotifyTimeRange,
+  SPOTIFY_SESSION_COOKIE,
+  type SpotifySessionCookiePayload,
+} from '@/lib/spotify/serverConfig';
+import {
+  transformSpotifyPayload,
+  type SpotifyArtistRaw,
+  type SpotifyRecentPlayItemRaw,
+  type SpotifyTrackRaw,
+  type SpotifyUserProfileRaw,
+} from '@/lib/spotify/transform';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+async function fetchSpotifyJson<T>(url: string, accessToken: string): Promise<{ status: number; data: T | null }> {
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: 'application/json',
+    },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    return { status: res.status, data: null };
+  }
+  const data = (await res.json()) as T;
+  return { status: res.status, data };
+}
+
+export async function POST(request: Request) {
+  let body: { timeRange?: string; accessToken?: string } = {};
+  try {
+    body = (await request.json()) as { timeRange?: string; accessToken?: string };
+  } catch {
+    body = {};
+  }
+
+  const timeRange = normalizeSpotifyTimeRange(body.timeRange);
+  const manualToken = body.accessToken?.trim();
+
+  const cookieStore = await cookies();
+  let session = unsealSessionPayload<SpotifySessionCookiePayload>(
+    cookieStore.get(SPOTIFY_SESSION_COOKIE)?.value
+  );
+  let refreshedSession: SpotifySessionCookiePayload | null = null;
+
+  let token = manualToken || session?.accessToken || '';
+
+  if (!manualToken && session && Date.now() >= session.expiresAt - 60_000 && session.refreshToken) {
+    const { clientId, clientSecret } = getSpotifyServerCredentials();
+    if (clientId) {
+      const refreshBody = new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: session.refreshToken,
+        client_id: clientId,
+      });
+      if (clientSecret) refreshBody.set('client_secret', clientSecret);
+
+      const refreshRes = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: refreshBody.toString(),
+        cache: 'no-store',
+      });
+      if (refreshRes.ok) {
+        const refreshed = (await refreshRes.json()) as {
+          access_token?: string;
+          refresh_token?: string;
+          expires_in?: number;
+        };
+        if (refreshed.access_token) {
+          refreshedSession = {
+            accessToken: refreshed.access_token,
+            refreshToken: refreshed.refresh_token || session.refreshToken,
+            expiresAt: Date.now() + (refreshed.expires_in ?? 3600) * 1000,
+          };
+          session = refreshedSession;
+          token = refreshed.access_token;
+        }
+      }
+    }
+  }
+
+  if (!token) {
+    return NextResponse.json(
+      { error: 'Spotify session is missing. Please sign in or paste an Access Token.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  const meRes = await fetchSpotifyJson<SpotifyUserProfileRaw>('https://api.spotify.com/v1/me', token);
+  if (meRes.status === 401 || !meRes.data) {
+    return NextResponse.json(
+      { error: 'Spotify token expired or invalid. Please sign in again.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  const [recentRes, topTracksRes, topArtistsRes, savedRes] = await Promise.allSettled([
+    fetchSpotifyJson<{ items?: SpotifyRecentPlayItemRaw[] }>(
+      'https://api.spotify.com/v1/me/player/recently-played?limit=50',
+      token
+    ),
+    fetchSpotifyJson<{ items?: SpotifyTrackRaw[] }>(
+      `https://api.spotify.com/v1/me/top/tracks?time_range=${timeRange}&limit=20`,
+      token
+    ),
+    fetchSpotifyJson<{ items?: SpotifyArtistRaw[] }>(
+      `https://api.spotify.com/v1/me/top/artists?time_range=${timeRange}&limit=20`,
+      token
+    ),
+    fetchSpotifyJson<{ total?: number }>('https://api.spotify.com/v1/me/tracks?limit=1', token),
+  ]);
+
+  const recentlyPlayed =
+    recentRes.status === 'fulfilled' ? recentRes.value.data?.items ?? [] : [];
+  const topTracks =
+    topTracksRes.status === 'fulfilled' ? topTracksRes.value.data?.items ?? [] : [];
+  const topArtists =
+    topArtistsRes.status === 'fulfilled' ? topArtistsRes.value.data?.items ?? [] : [];
+  const savedTracksTotal =
+    savedRes.status === 'fulfilled' ? savedRes.value.data?.total ?? 0 : 0;
+
+  const { snapshot, records } = transformSpotifyPayload(
+    {
+      profile: meRes.data,
+      recentlyPlayed,
+      topTracks,
+      topArtists,
+      savedTracksTotal,
+    },
+    timeRange
+  );
+
+  const response = NextResponse.json(
+    { snapshot, records },
+    { status: 200, headers: { 'Cache-Control': 'no-store' } }
+  );
+
+  if (refreshedSession) {
+    response.cookies.set(
+      SPOTIFY_SESSION_COOKIE,
+      sealSessionPayload(refreshedSession),
+      buildCookieOptions(30 * 86_400)
+    );
+  }
+
+  return response;
+}

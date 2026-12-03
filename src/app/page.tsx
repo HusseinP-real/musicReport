@@ -29,8 +29,98 @@ import { triggerHaptic } from '@/lib/haptics';
 import { DEMO_REPLAY_SUMMARY } from '@/lib/music/demoData';
 import type { MusicSource, TimeRangeFilter } from '@/lib/music/types';
 
+interface LiveShelfItem {
+  id: string;
+  name: string;
+  artistName: string;
+  artworkUrl: string | null;
+  bgColor: string | null;
+}
+
+function LiveShelfSection({
+  title,
+  subtitle,
+  manageHref,
+  manageLabel,
+  items,
+  customFocusLabel,
+  onSelectItem,
+}: {
+  title: string;
+  subtitle: string;
+  manageHref: string;
+  manageLabel: string;
+  items: LiveShelfItem[];
+  customFocusLabel: string | null;
+  onSelectItem: (item: LiveShelfItem) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section
+      className="rounded-[24px] p-5"
+      style={{ background: 'var(--surfaceContainerLow)' }}
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-rond text-[18px] font-semibold">{title}</h3>
+          <p className="text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+            {subtitle}
+          </p>
+        </div>
+        <Link
+          href={manageHref}
+          className="inline-flex items-center gap-1 text-[13px] font-medium"
+          style={{ color: 'var(--primary)' }}
+        >
+          <span>{manageLabel}</span>
+          <ChevronRight size={16} />
+        </Link>
+      </div>
+      <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+        {items.map((item) => {
+          const focused = customFocusLabel === item.name;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectItem(item)}
+              className="w-[116px] shrink-0 cursor-pointer text-left transition-transform active:scale-[0.97]"
+            >
+              <div
+                className="relative h-[116px] w-[116px] overflow-hidden rounded-[12px]"
+                style={{
+                  background: item.bgColor ?? 'var(--surfaceContainerHigh)',
+                  outline: focused ? '2px solid var(--primary)' : 'none',
+                }}
+              >
+                {item.artworkUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.artworkUrl} alt={item.name} className="h-full w-full object-cover" />
+                ) : null}
+              </div>
+              <div className="mt-1.5 truncate text-[13px] font-semibold">{item.name}</div>
+              <div className="truncate text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+                {item.artistName}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function OverviewPage() {
-  const { report, filter, setTimeRange, setSourceFilter, isDemo, appleMusicSnapshot } = useMusicReport();
+  const {
+    report,
+    filter,
+    setTimeRange,
+    setSourceFilter,
+    isDemo,
+    appleMusicSnapshot,
+    spotifySnapshot,
+    neteaseSnapshot,
+  } = useMusicReport();
   const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
   const { locale, t } = useI18n();
 
@@ -374,62 +464,65 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      {/* Live Apple Music Heavy Rotation Shelf (shown after MusicKit authorization) */}
-      {appleMusicSnapshot && appleMusicSnapshot.heavyRotation.length > 0 ? (
-        <section
-          className="rounded-[24px] p-5"
-          style={{ background: 'var(--surfaceContainerLow)' }}
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-rond text-[18px] font-semibold">{t.appleMusic.overviewShelfTitle}</h3>
-              <p className="text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
-                {t.appleMusic.overviewShelfSubtitle}
-              </p>
-            </div>
-            <Link
-              href="/import#apple-music"
-              className="inline-flex items-center gap-1 text-[13px] font-medium"
-              style={{ color: 'var(--primary)' }}
-            >
-              <span>{t.appleMusic.manageLink}</span>
-              <ChevronRight size={16} />
-            </Link>
-          </div>
-          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
-            {appleMusicSnapshot.heavyRotation.map((item) => {
-              const focused = customFocusLabel === item.name;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('selection');
-                    focusDynamicEntity(focused ? null : item.name, item.bgColor ?? undefined);
-                  }}
-                  className="w-[116px] shrink-0 cursor-pointer text-left transition-transform active:scale-[0.97]"
-                >
-                  <div
-                    className="relative h-[116px] w-[116px] overflow-hidden rounded-[12px]"
-                    style={{
-                      background: item.bgColor ?? 'var(--surfaceContainerHigh)',
-                      outline: focused ? '2px solid var(--primary)' : 'none',
-                    }}
-                  >
-                    {item.artworkUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.artworkUrl} alt={item.name} className="h-full w-full object-cover" />
-                    ) : null}
-                  </div>
-                  <div className="mt-1.5 truncate text-[13px] font-semibold">{item.name}</div>
-                  <div className="truncate text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
-                    {item.artistName}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+      {/* Live Streaming Shelves (Apple Music, Spotify, NetEase) */}
+      {appleMusicSnapshot &&
+      appleMusicSnapshot.heavyRotation.length > 0 &&
+      (filter.source === 'all' || filter.source === 'apple_music') ? (
+        <LiveShelfSection
+          title={t.appleMusic.overviewShelfTitle}
+          subtitle={t.appleMusic.overviewShelfSubtitle}
+          manageHref="/import#apple-music"
+          manageLabel={t.appleMusic.manageLink}
+          items={appleMusicSnapshot.heavyRotation}
+          customFocusLabel={customFocusLabel}
+          onSelectItem={(item) => {
+            triggerHaptic('selection');
+            focusDynamicEntity(
+              customFocusLabel === item.name ? null : item.name,
+              item.bgColor ?? undefined
+            );
+          }}
+        />
+      ) : null}
+
+      {spotifySnapshot &&
+      spotifySnapshot.topTracks.length > 0 &&
+      (filter.source === 'all' || filter.source === 'spotify') ? (
+        <LiveShelfSection
+          title={t.spotify.overviewShelfTitle}
+          subtitle={t.spotify.overviewShelfSubtitle}
+          manageHref="/import#spotify"
+          manageLabel={t.spotify.manageLink}
+          items={spotifySnapshot.topTracks}
+          customFocusLabel={customFocusLabel}
+          onSelectItem={(item) => {
+            triggerHaptic('selection');
+            focusDynamicEntity(
+              customFocusLabel === item.name ? null : item.name,
+              item.bgColor ?? undefined
+            );
+          }}
+        />
+      ) : null}
+
+      {neteaseSnapshot &&
+      neteaseSnapshot.topTracks.length > 0 &&
+      (filter.source === 'all' || filter.source === 'netease') ? (
+        <LiveShelfSection
+          title={t.netease.overviewShelfTitle}
+          subtitle={t.netease.overviewShelfSubtitle}
+          manageHref="/import#netease"
+          manageLabel={t.netease.manageLink}
+          items={neteaseSnapshot.topTracks}
+          customFocusLabel={customFocusLabel}
+          onSelectItem={(item) => {
+            triggerHaptic('selection');
+            focusDynamicEntity(
+              customFocusLabel === item.name ? null : item.name,
+              item.bgColor ?? undefined
+            );
+          }}
+        />
       ) : null}
 
       {/* Expressive Data Visualizations */}

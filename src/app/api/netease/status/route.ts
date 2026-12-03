@@ -1,0 +1,27 @@
+import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
+import {
+  getNeteaseProxyBase,
+  NETEASE_SESSION_COOKIE,
+  type NeteaseSessionCookiePayload,
+} from '@/lib/netease/serverProxy';
+import { unsealSessionPayload } from '@/lib/server/sessionCookie';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  const cookieStore = await cookies();
+  const session = unsealSessionPayload<NeteaseSessionCookiePayload>(
+    cookieStore.get(NETEASE_SESSION_COOKIE)?.value
+  );
+
+  return NextResponse.json(
+    {
+      qrEnabled: true,
+      proxyConfigured: Boolean(getNeteaseProxyBase()),
+      hasSession: Boolean(session?.uid || session?.musicU),
+    },
+    { status: 200, headers: { 'Cache-Control': 'no-store' } }
+  );
+}
