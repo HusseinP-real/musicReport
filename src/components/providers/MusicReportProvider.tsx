@@ -403,7 +403,7 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
   const reportReferenceNow = useMemo(() => {
     if (records.length === 0) return Date.now();
-    return Math.max(...records.slice(0, 50).map((r) => r.playedAt), Date.now() - 86_400_000 * 365);
+    return Math.max(Date.now(), ...records.slice(0, 50).map((r) => r.playedAt));
   }, [records]);
 
   const report = useMemo(

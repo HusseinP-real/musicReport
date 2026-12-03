@@ -208,7 +208,11 @@ export default function OverviewPage() {
             {filter.range === '2026' ? t.overview.yearEnd2026HeroTitle : t.overview.heroTitle}
           </h1>
           <p className="mt-1 text-[14px]" style={{ color: 'var(--onSurfaceVariant)' }}>
-            {isDemo ? t.overview.demoNotice : t.overview.localNotice}
+            {isDemo
+              ? t.overview.demoNotice
+              : neteaseSnapshot
+                ? t.overview.neteaseCumulativeNotice
+                : t.overview.localNotice}
           </p>
         </div>
 

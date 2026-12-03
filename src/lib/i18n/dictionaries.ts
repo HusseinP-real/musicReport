@@ -50,6 +50,7 @@ export interface Dictionary {
     yearEnd2026RangeBadge: string;
     demoNotice: string;
     localNotice: string;
+    neteaseCumulativeNotice: string;
     importCtaDemo: string;
     importCtaAdd: string;
     rangeAria: string;
@@ -424,6 +425,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
       demoNotice: '当前已载入你的 Apple Music Replay 2026 真实听歌数据（Top 20 艺人、Top 100 单曲、流派与月度冠军）；待官方 Play Activity CSV 到达后可在「导入数据」一键替换为逐条完整流水。',
       localNotice: '以下报告全部基于你导入的本地历史文件在浏览器端即时生成，数据不上传服务器。',
+      neteaseCumulativeNotice: '以下报告基于浏览器本地数据即时生成；网易云音乐「全部时段」展示的是历史 Top 100 累计总时长，「近 30 天」仅统计近一周实际播放。',
       importCtaDemo: '导入我的数据',
       importCtaAdd: '继续追加导入',
       rangeAria: '时间范围筛选',
@@ -816,6 +818,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
       demoNotice: 'Showing your Apple Music Replay 2026 listening summary (Top 20 Artists, Top 100 Songs, Genres & Monthly #1s). Once your Play Activity CSV arrives, import it to replace with exact play-by-play timestamps.',
       localNotice: 'Everything below is computed locally in your browser from your imported history—nothing is uploaded.',
+      neteaseCumulativeNotice: 'Computed locally in your browser. NetEase "All Time" reflects cumulative Top 100 history; "Last 30d" only counts verified recent plays.',
       importCtaDemo: 'Import My Data',
       importCtaAdd: 'Add More Files',
       rangeAria: 'Time range filter',

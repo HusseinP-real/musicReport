@@ -81,6 +81,8 @@ export async function POST(request: Request) {
   let nickname = '';
   let detail: NeteaseUserDetailRaw | null = null;
   let entries: NeteaseRecordEntryRaw[] = [];
+  let weekEntries: NeteaseRecordEntryRaw[] = [];
+  let isPlaylistFallback = false;
 
   const proxyBase = getNeteaseProxyBase();
 
@@ -112,7 +114,7 @@ export async function POST(request: Request) {
         );
 
       const primaryType: 0 | 1 = effectiveRankType === 'week' ? 1 : 0;
-      const [detailRes, recordRes] = await Promise.all([
+      const [detailRes, recordRes, weekRes] = await Promise.all([
         proxyNeteaseGet<NeteaseUserDetailRaw>(
           proxyBase,
           '/user/detail',
@@ -120,6 +122,7 @@ export async function POST(request: Request) {
           rawCookie
         ).catch(() => null),
         fetchProxyRecord(primaryType),
+        effectiveRankType === 'all' ? fetchProxyRecord(1).catch(() => null) : Promise.resolve(null),
       ]);
 
       detail = detailRes;
@@ -134,6 +137,12 @@ export async function POST(request: Request) {
         entries = (effectiveRankType === 'week' ? recordRes.weekData : recordRes.allData) ?? [];
       }
 
+      if (effectiveRankType === 'all' && weekRes && (!weekRes.code || weekRes.code === 200)) {
+        weekEntries = weekRes.weekData ?? [];
+      } else if (effectiveRankType === 'week') {
+        weekEntries = entries;
+      }
+
       // Fallback A: opposite ranking window
       if (entries.length === 0) {
         const fallbackRank: NeteaseRankType = effectiveRankType === 'week' ? 'all' : 'week';
@@ -146,6 +155,11 @@ export async function POST(request: Request) {
         if (altEntries.length > 0) {
           entries = altEntries;
           effectiveRankType = fallbackRank;
+          if (fallbackRank === 'week') {
+            weekEntries = altEntries;
+          } else {
+            weekEntries = [];
+          }
         }
       }
 
@@ -166,6 +180,7 @@ export async function POST(request: Request) {
             rawCookie
           ).catch(() => null);
           entries = mapPlaylistTracksToEntries(plDetail?.playlist?.tracks);
+          if (entries.length > 0) isPlaylistFallback = true;
         }
       }
     } else {
@@ -195,7 +210,7 @@ export async function POST(request: Request) {
         ).then((r) => r.data);
 
       const primaryType: 0 | 1 = effectiveRankType === 'week' ? 1 : 0;
-      const [detailRes, recordRes] = await Promise.all([
+      const [detailRes, recordRes, weekRes] = await Promise.all([
         weapiPost<NeteaseUserDetailRaw>(
           `https://music.163.com/weapi/v1/user/detail/${encodeURIComponent(uid)}`,
           {},
@@ -204,6 +219,7 @@ export async function POST(request: Request) {
           .then((r) => r.data)
           .catch(() => null),
         fetchWeapiRecord(primaryType),
+        effectiveRankType === 'all' ? fetchWeapiRecord(1).catch(() => null) : Promise.resolve(null),
       ]);
 
       detail = detailRes;
@@ -227,6 +243,12 @@ export async function POST(request: Request) {
         );
       }
 
+      if (effectiveRankType === 'all' && weekRes && (!weekRes.code || weekRes.code === 200)) {
+        weekEntries = weekRes.weekData ?? [];
+      } else if (effectiveRankType === 'week') {
+        weekEntries = entries;
+      }
+
       // Fallback A: opposite ranking window (e.g. weekData empty -> try allData)
       if (entries.length === 0) {
         const fallbackRank: NeteaseRankType = effectiveRankType === 'week' ? 'all' : 'week';
@@ -239,6 +261,11 @@ export async function POST(request: Request) {
         if (altEntries.length > 0) {
           entries = altEntries;
           effectiveRankType = fallbackRank;
+          if (fallbackRank === 'week') {
+            weekEntries = altEntries;
+          } else {
+            weekEntries = [];
+          }
         }
       }
 
@@ -262,6 +289,7 @@ export async function POST(request: Request) {
             .then((r) => r.data)
             .catch(() => null);
           entries = mapPlaylistTracksToEntries(plDetailRes?.playlist?.tracks);
+          if (entries.length > 0) isPlaylistFallback = true;
         }
       }
     }
@@ -277,7 +305,7 @@ export async function POST(request: Request) {
     }
 
     const { snapshot, records } = transformNeteasePayload(
-      { uid, detail, nickname, entries },
+      { uid, detail, nickname, entries, weekEntries, isPlaylistFallback },
       { rankType: effectiveRankType, loginMethod }
     );
 

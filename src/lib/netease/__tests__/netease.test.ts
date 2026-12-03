@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { filterRecords } from '@/lib/music/analytics';
 import { buildNeteasePreviewSnapshot } from '@/lib/netease/preview';
 import { replaceNeteaseLiveRecords, transformNeteasePayload } from '@/lib/netease/transform';
 
@@ -123,7 +124,7 @@ describe('NetEase Cloud Music API payload transform & replacement', () => {
     expect(merged.map((r) => r.id)).toEqual(['ne_new', 'sp_keep']);
   });
 
-  it('preserves high play counts (>120) and keeps all timestamps <= now', () => {
+  it('preserves high play counts (>120) and places historical all-time plays strictly older than 30d when weekEntries is empty', () => {
     const now = 1_760_000_000_000;
     const { records } = transformNeteasePayload(
       {
@@ -140,6 +141,7 @@ describe('NetEase Cloud Music API payload transform & replacement', () => {
             },
           },
         ],
+        weekEntries: [],
       },
       { rankType: 'all', loginMethod: 'qr' },
       now
@@ -147,8 +149,34 @@ describe('NetEase Cloud Music API payload transform & replacement', () => {
 
     expect(records).toHaveLength(350);
     for (const r of records) {
-      expect(r.playedAt).toBeLessThanOrEqual(now);
-      expect(r.playedAt).toBeGreaterThan(now - 125 * 86_400_000);
+      expect(r.playedAt).toBeLessThanOrEqual(now - 31 * 86_400_000);
     }
+
+    expect(filterRecords(records, { range: '30d', source: 'all' }, now)).toHaveLength(0);
+    expect(filterRecords(records, { range: 'all', source: 'all' }, now)).toHaveLength(350);
+  });
+
+  it('places only verified weekEntries inside the 30d window when rankType is all', () => {
+    const now = 1_760_000_000_000;
+    const song = {
+      id: 2002,
+      name: '杀死那个石家庄人',
+      dt: 280000,
+      ar: [{ name: '万能青年旅店' }],
+      al: { name: '万能青年旅店' },
+    };
+    const { records } = transformNeteasePayload(
+      {
+        uid: '32953014',
+        entries: [{ playCount: 350, song }],
+        weekEntries: [{ playCount: 5, song }],
+      },
+      { rankType: 'all', loginMethod: 'qr' },
+      now
+    );
+
+    expect(records).toHaveLength(350);
+    expect(filterRecords(records, { range: '30d', source: 'all' }, now)).toHaveLength(5);
+    expect(filterRecords(records, { range: 'all', source: 'all' }, now)).toHaveLength(350);
   });
 });

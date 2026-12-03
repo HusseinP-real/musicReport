@@ -50,7 +50,13 @@ export interface RawNeteaseSyncPayload {
   detail?: NeteaseUserDetailRaw | null;
   nickname?: string;
   entries: NeteaseRecordEntryRaw[];
+  weekEntries?: NeteaseRecordEntryRaw[];
+  isPlaylistFallback?: boolean;
 }
+
+const WEEK_WINDOW_MS = 7 * 86_400_000;
+const HISTORICAL_END_OFFSET_MS = 31 * 86_400_000;
+const HISTORICAL_SPAN_MS = 364 * 86_400_000;
 
 function normalizeCoverUrl(url?: string): string | null {
   if (!url) return null;
@@ -59,85 +65,198 @@ function normalizeCoverUrl(url?: string): string | null {
   return httpsUrl.includes('?') ? httpsUrl : `${httpsUrl}?param=320y320`;
 }
 
+function extractEntryFields(entry: NeteaseRecordEntryRaw, idx: number) {
+  const song = entry.song;
+  const name = song?.name?.trim();
+  if (!name) return null;
+
+  const artistList = song?.ar ?? song?.artists ?? [];
+  const artistName =
+    artistList
+      .map((a) => a.name?.trim())
+      .filter((x): x is string => Boolean(x))
+      .join(' / ') || '未知艺人';
+
+  const albumObj = song?.al ?? song?.album;
+  const albumName = albumObj?.name?.trim() || name;
+  const artworkUrl = normalizeCoverUrl(albumObj?.picUrl);
+  const durationMs =
+    typeof song?.dt === 'number' && song.dt > 0
+      ? song.dt
+      : typeof song?.duration === 'number' && song.duration > 0
+        ? song.duration
+        : 210_000;
+
+  const effectivePlayCount =
+    typeof entry.playCount === 'number' && entry.playCount > 0
+      ? Math.round(entry.playCount)
+      : Math.max(1, Math.round((entry.score ?? 50) / 5));
+
+  const songId = String(song?.id ?? `ne_${idx}_${name}`);
+  const trackKey = `${name}::${artistName}`;
+
+  return {
+    name,
+    artistList,
+    artistName,
+    albumName,
+    artworkUrl,
+    durationMs,
+    effectivePlayCount,
+    songId,
+    trackKey,
+  };
+}
+
 export function transformNeteasePayload(
   payload: RawNeteaseSyncPayload,
   options: { rankType: NeteaseRankType; loginMethod: NeteaseLoginMethod },
   now = Date.now()
 ): { snapshot: NeteaseLiveSnapshot; records: PlayRecord[] } {
   const rankType = options.rankType;
-  const windowSpanMs = rankType === 'week' ? 7 * 86_400_000 : 120 * 86_400_000;
+  const isPlaylistFallback = Boolean(payload.isPlaylistFallback);
 
   const topTracks: NeteaseRotationItem[] = [];
   const records: PlayRecord[] = [];
   const artistCounts = new Map<string, number>();
 
+  // Build verified last-7-day play counts from weekEntries when available
+  const weekCountsById = new Map<string, number>();
+  const weekCountsByTrackKey = new Map<string, number>();
+  if (!isPlaylistFallback && Array.isArray(payload.weekEntries)) {
+    payload.weekEntries.forEach((wEntry, idx) => {
+      const parsed = extractEntryFields(wEntry, idx);
+      if (!parsed) return;
+      weekCountsById.set(parsed.songId, parsed.effectivePlayCount);
+      weekCountsByTrackKey.set(parsed.trackKey, parsed.effectivePlayCount);
+    });
+  }
+
+  const emittedSongIds = new Set<string>();
+  const emittedTrackKeys = new Set<string>();
+
+  const pushPlaysInWindow = (
+    count: number,
+    windowStartOffsetMs: number,
+    windowDurationMs: number,
+    songIdx: number,
+    totalSongs: number,
+    parsed: NonNullable<ReturnType<typeof extractEntryFields>>,
+    idTag: string
+  ) => {
+    if (count <= 0) return;
+    const baseOffset = Math.floor((songIdx / Math.max(1, totalSongs)) * windowDurationMs * 0.08);
+    const usableSpan = Math.max(60_000, windowDurationMs * 0.9);
+    const stepMs = Math.max(30_000, Math.floor(usableSpan / count));
+    for (let i = 0; i < count; i++) {
+      const offset = Math.min(windowDurationMs, baseOffset + i * stepMs);
+      const playedAt = now - windowStartOffsetMs - offset;
+      records.push({
+        id: `ne_live_${parsed.songId}_${idTag}_${i}`,
+        trackName: parsed.name,
+        artistName: parsed.artistName,
+        albumName: parsed.albumName,
+        playedAt,
+        msPlayed: parsed.durationMs,
+        source: 'netease',
+        skipped: false,
+        datasetId: 'live_netease',
+      });
+    }
+  };
+
   payload.entries.forEach((entry, idx) => {
-    const song = entry.song;
-    const name = song?.name?.trim();
-    if (!name) return;
+    const parsed = extractEntryFields(entry, idx);
+    if (!parsed) return;
 
-    const artistList = song?.ar ?? song?.artists ?? [];
-    const artistName =
-      artistList
-        .map((a) => a.name?.trim())
-        .filter((x): x is string => Boolean(x))
-        .join(' / ') || '未知艺人';
+    emittedSongIds.add(parsed.songId);
+    emittedTrackKeys.add(parsed.trackKey);
 
-    for (const artist of artistList) {
+    for (const artist of parsed.artistList) {
       const aName = artist.name?.trim();
       if (aName) {
         artistCounts.set(aName, (artistCounts.get(aName) ?? 0) + 1);
       }
     }
 
-    const albumObj = song?.al ?? song?.album;
-    const albumName = albumObj?.name?.trim() || name;
-    const artworkUrl = normalizeCoverUrl(albumObj?.picUrl);
-    const durationMs =
-      typeof song?.dt === 'number' && song.dt > 0
-        ? song.dt
-        : typeof song?.duration === 'number' && song.duration > 0
-          ? song.duration
-          : 210_000;
-
-    const effectivePlayCount =
-      typeof entry.playCount === 'number' && entry.playCount > 0
-        ? Math.round(entry.playCount)
-        : Math.max(1, Math.round((entry.score ?? 50) / 5));
-
-    const songId = String(song?.id ?? `ne_${idx}_${name}`);
-    const bgColor = colorHexFromLabel(`${name}:${artistName}`);
-
+    const bgColor = colorHexFromLabel(`${parsed.name}:${parsed.artistName}`);
     if (topTracks.length < 12) {
       topTracks.push({
-        id: songId,
-        name,
-        artistName,
-        albumName,
-        playCount: effectivePlayCount,
-        artworkUrl,
+        id: parsed.songId,
+        name: parsed.name,
+        artistName: parsed.artistName,
+        albumName: parsed.albumName,
+        playCount: parsed.effectivePlayCount,
+        artworkUrl: parsed.artworkUrl,
         bgColor,
       });
     }
 
-    const cappedRepeats = Math.min(2000, Math.max(1, effectivePlayCount));
-    const baseOffset = Math.floor((idx / Math.max(1, payload.entries.length)) * windowSpanMs * 0.08);
-    const stepMs = Math.max(30_000, Math.floor((windowSpanMs * 0.9) / cappedRepeats));
-    for (let i = 0; i < cappedRepeats; i++) {
-      const playedAt = now - baseOffset - i * stepMs;
-      records.push({
-        id: `ne_live_${songId}_${rankType}_${i}`,
-        trackName: name,
-        artistName,
-        albumName,
-        playedAt,
-        msPlayed: durationMs,
-        source: 'netease',
-        skipped: false,
-        datasetId: 'live_netease',
-      });
+    const cappedRepeats = Math.min(2000, Math.max(1, parsed.effectivePlayCount));
+
+    if (rankType === 'week' && !isPlaylistFallback) {
+      pushPlaysInWindow(
+        cappedRepeats,
+        0,
+        WEEK_WINDOW_MS,
+        idx,
+        payload.entries.length,
+        parsed,
+        'week'
+      );
+      return;
+    }
+
+    const verifiedWeekCount = isPlaylistFallback
+      ? 0
+      : weekCountsById.get(parsed.songId) ?? weekCountsByTrackKey.get(parsed.trackKey) ?? 0;
+    const recentCount = Math.min(cappedRepeats, verifiedWeekCount);
+    const historicalCount = cappedRepeats - recentCount;
+
+    if (recentCount > 0) {
+      pushPlaysInWindow(
+        recentCount,
+        0,
+        WEEK_WINDOW_MS,
+        idx,
+        payload.entries.length,
+        parsed,
+        'recent'
+      );
+    }
+
+    if (historicalCount > 0) {
+      pushPlaysInWindow(
+        historicalCount,
+        HISTORICAL_END_OFFSET_MS,
+        HISTORICAL_SPAN_MS,
+        idx,
+        payload.entries.length,
+        parsed,
+        'hist'
+      );
     }
   });
+
+  // Also emit verified recent plays from weekEntries that didn't make the All-Time Top 100
+  if (rankType === 'all' && !isPlaylistFallback && Array.isArray(payload.weekEntries)) {
+    payload.weekEntries.forEach((wEntry, idx) => {
+      const parsed = extractEntryFields(wEntry, idx);
+      if (!parsed) return;
+      if (emittedSongIds.has(parsed.songId) || emittedTrackKeys.has(parsed.trackKey)) return;
+
+      const recentCount = Math.min(2000, Math.max(1, parsed.effectivePlayCount));
+      pushPlaysInWindow(
+        recentCount,
+        0,
+        WEEK_WINDOW_MS,
+        idx,
+        payload.weekEntries?.length ?? 1,
+        parsed,
+        'week_extra'
+      );
+    });
+  }
 
   const vipType = payload.detail?.profile?.vipType ?? 0;
   const vipLabel = vipType > 0 ? '黑胶 VIP' : '云村会员';
