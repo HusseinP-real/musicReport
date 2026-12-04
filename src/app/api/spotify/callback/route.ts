@@ -11,6 +11,7 @@ import {
   SPOTIFY_SESSION_COOKIE,
   type SpotifyPkceCookiePayload,
   type SpotifySessionCookiePayload,
+  getRequestOrigin,
 } from '@/lib/spotify/serverConfig';
 
 export const runtime = 'nodejs';
@@ -18,14 +19,15 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = getRequestOrigin(request);
   const error = url.searchParams.get('error');
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
 
   if (error) {
-    return NextResponse.redirect(
-      new URL(`/import?spotify_error=${encodeURIComponent(error)}#spotify`, url.origin)
-    );
+    // Spotify sends "access_denied" when the user clicks Cancel; anything else is unexpected.
+    const code = error === 'access_denied' ? 'access_denied' : 'token_exchange_failed';
+    return NextResponse.redirect(new URL(`/import?spotify_error=${code}#spotify`, origin));
   }
 
   const cookieStore = await cookies();
@@ -34,12 +36,12 @@ export async function GET(request: Request) {
   );
 
   if (!code || !state || !pkce || pkce.state !== state) {
-    return NextResponse.redirect(new URL('/import?spotify_error=invalid_state#spotify', url.origin));
+    return NextResponse.redirect(new URL('/import?spotify_error=invalid_state#spotify', origin));
   }
 
   const { clientId, clientSecret } = getSpotifyServerCredentials();
   if (!clientId) {
-    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', url.origin));
+    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', origin));
   }
 
   const body = new URLSearchParams({
@@ -61,9 +63,13 @@ export async function GET(request: Request) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(
-      new URL('/import?spotify_error=token_exchange_failed#spotify', url.origin)
+    const detail = await tokenRes.text().catch(() => '');
+    console.error(`[spotify] token exchange failed (${tokenRes.status}): ${detail.slice(0, 300)}`);
+    const response = NextResponse.redirect(
+      new URL('/import?spotify_error=token_exchange_failed#spotify', origin)
     );
+    response.cookies.delete(SPOTIFY_PKCE_COOKIE);
+    return response;
   }
 
   const tokenJson = (await tokenRes.json()) as {
@@ -74,7 +80,7 @@ export async function GET(request: Request) {
 
   if (!tokenJson.access_token) {
     return NextResponse.redirect(
-      new URL('/import?spotify_error=token_exchange_failed#spotify', url.origin)
+      new URL('/import?spotify_error=token_exchange_failed#spotify', origin)
     );
   }
 
@@ -86,14 +92,14 @@ export async function GET(request: Request) {
 
   const successUrl = new URL(
     `/import?spotify_sync=1&range=${encodeURIComponent(pkce.timeRange)}#spotify`,
-    url.origin
+    origin
   );
   let sealedSession: string;
   try {
     sealedSession = sealSessionPayload(sessionPayload);
   } catch {
     return NextResponse.redirect(
-      new URL('/import?spotify_error=session_secret_missing#spotify', url.origin)
+      new URL('/import?spotify_error=session_secret_missing#spotify', origin)
     );
   }
 

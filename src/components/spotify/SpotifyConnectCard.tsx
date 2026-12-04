@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import {
@@ -30,6 +30,7 @@ import { triggerHaptic } from '@/lib/haptics';
 import {
   fetchSpotifyStatus,
   logoutSpotifySession,
+  SpotifySyncError,
   syncSpotifyLive,
   type SpotifyStatusResponse,
 } from '@/lib/spotify/client';
@@ -37,6 +38,9 @@ import { buildSpotifyPreviewSnapshot } from '@/lib/spotify/preview';
 import type { SpotifyTimeRange } from '@/lib/spotify/types';
 
 const TIME_RANGES: SpotifyTimeRange[] = ['short_term', 'medium_term', 'long_term'];
+
+/** Errors after which the fix is simply signing in again. */
+const SIGN_IN_AGAIN_CODES = new Set(['session_expired', 'invalid_state', 'token_exchange_failed', 'access_denied']);
 
 export function SpotifyConnectCard() {
   const { locale, t } = useI18n();
@@ -46,7 +50,15 @@ export function SpotifyConnectCard() {
     saveSpotifySnapshot,
     applySpotifySync,
     disconnectSpotify,
+    hydrated,
   } = useMusicReport();
+
+  // Syncs resolve after an await: always merge into the *current* dataset.
+  const applySyncRef = useRef(applySpotifySync);
+  useEffect(() => {
+    applySyncRef.current = applySpotifySync;
+  }, [applySpotifySync]);
+  const consumedUrlFlags = useRef(false);
 
   const [status, setStatus] = useState<SpotifyStatusResponse | null>(null);
   const [selectedRange, setSelectedRange] = useState<SpotifyTimeRange>(
@@ -57,8 +69,19 @@ export function SpotifyConnectCard() {
   const [showManual, setShowManual] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'info' | 'err'; text: string } | null>(
-    null
+  const [feedback, setFeedback] = useState<{
+    kind: 'ok' | 'info' | 'err';
+    text: string;
+    /** Show a "sign in again" action next to the message. */
+    signIn?: boolean;
+  } | null>(null);
+
+  const errorText = useCallback(
+    (code: string | null | undefined) => {
+      const errors = t.spotify.errors as Record<string, string>;
+      return (code && errors[code]) || errors.unknown;
+    },
+    [t.spotify.errors]
   );
 
   const tone = getServiceTone('spotify', activeSeed.h, dark);
@@ -74,7 +97,7 @@ export function SpotifyConnectCard() {
           timeRange: range,
           accessToken: explicitToken,
         });
-        const { addedCount } = applySpotifySync(snapshot, records, artwork);
+        const { addedCount } = applySyncRef.current(snapshot, records, artwork);
         setStatus((prev) => (prev ? { ...prev, hasSession: true } : prev));
         triggerHaptic('success', { force: true });
         setFeedback({
@@ -83,15 +106,20 @@ export function SpotifyConnectCard() {
         });
       } catch (err) {
         triggerHaptic('error', { force: true });
+        const code = err instanceof SpotifySyncError ? err.code : null;
+        if (code === 'session_expired' || code === 'not_allowlisted') {
+          setStatus((prev) => (prev ? { ...prev, hasSession: false } : prev));
+        }
         setFeedback({
           kind: 'err',
-          text: err instanceof Error ? err.message : 'Spotify sync failed.',
+          text: errorText(code ?? (err instanceof SpotifySyncError ? null : 'spotify_unavailable')),
+          signIn: code ? SIGN_IN_AGAIN_CODES.has(code) : false,
         });
       } finally {
         setSyncing(false);
       }
     },
-    [applySpotifySync, t.spotify.syncedOkPrefix, t.spotify.syncedOkSuffix]
+    [errorText, t.spotify.syncedOkPrefix, t.spotify.syncedOkSuffix]
   );
 
   useEffect(() => {
@@ -99,7 +127,16 @@ export function SpotifyConnectCard() {
     fetchSpotifyStatus().then((res) => {
       if (!cancelled) setStatus(res);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
+  // Handle the OAuth redirect flags once local data has loaded, so the first sync
+  // merges into the user's saved data rather than the demo placeholder.
+  useEffect(() => {
+    if (!hydrated || consumedUrlFlags.current) return;
+    consumedUrlFlags.current = true;
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       const syncFlag = url.searchParams.get('spotify_sync');
@@ -118,15 +155,13 @@ export function SpotifyConnectCard() {
         window.history.replaceState(null, '', '/import#spotify');
         setFeedback({
           kind: 'err',
-          text: `Spotify OAuth error: ${errFlag}`,
+          text: errorText(errFlag),
+          signIn: SIGN_IN_AGAIN_CODES.has(errFlag),
         });
       }
     }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [runLiveSync]);
+  }, [errorText, hydrated, runLiveSync]);
 
   const handleConnectClick = async () => {
     if (syncing) return;
@@ -150,13 +185,21 @@ export function SpotifyConnectCard() {
     }
 
     if (status?.configured) {
-      setSyncing(true);
-      window.location.href = `/api/spotify/login?timeRange=${encodeURIComponent(selectedRange)}`;
+      startSignIn();
       return;
     }
 
     setFeedback({ kind: 'info', text: t.spotify.uiPendingNotice });
   };
+
+  const startSignIn = () => {
+    triggerHaptic('medium');
+    setSyncing(true);
+    window.location.href = `/api/spotify/login?timeRange=${encodeURIComponent(activeRange)}`;
+  };
+
+  /** Preview mode, manual token and env setup are for building the app, not for testers. */
+  const showDevTools = !status?.configured || process.env.NODE_ENV !== 'production';
 
   const handlePreview = () => {
     triggerHaptic('success', { force: true });
@@ -308,7 +351,7 @@ export function SpotifyConnectCard() {
             </span>
           </motion.button>
 
-          {!spotifySnapshot ? (
+          {!spotifySnapshot && showDevTools ? (
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
@@ -323,7 +366,7 @@ export function SpotifyConnectCard() {
               <Sparkle size={16} />
               <span>{t.spotify.previewBtn}</span>
             </motion.button>
-          ) : (
+          ) : spotifySnapshot ? (
             <button
               type="button"
               onClick={handleDisconnect}
@@ -336,7 +379,7 @@ export function SpotifyConnectCard() {
               <Logout size={16} />
               <span>{t.spotify.disconnectBtn}</span>
             </button>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -404,6 +447,16 @@ export function SpotifyConnectCard() {
             )}
             <span>{feedback.text}</span>
           </div>
+          {feedback.kind === 'err' && feedback.signIn && status?.configured ? (
+            <button
+              type="button"
+              onClick={startSignIn}
+              className="inline-flex shrink-0 cursor-pointer items-center rounded-full px-3.5 py-1 text-[12px] font-semibold"
+              style={{ background: tone.accent, color: tone.onAccent }}
+            >
+              {t.spotify.signInAgainBtn}
+            </button>
+          ) : null}
           {feedback.kind === 'ok' && !spotifySnapshot?.isPreview ? (
             <Link
               href="/"
@@ -500,7 +553,8 @@ export function SpotifyConnectCard() {
         </div>
       ) : null}
 
-      {/* Manual Token & Server Setup Drawer */}
+      {/* Manual Token & Server Setup Drawer (developer tools) */}
+      {showDevTools ? (
       <div className="mt-4 flex flex-wrap items-center gap-4 text-[12px]">
         <button
           type="button"
@@ -530,7 +584,9 @@ export function SpotifyConnectCard() {
         </button>
       </div>
 
-      {showManual ? (
+      ) : null}
+
+      {showDevTools && showManual ? (
         <div className="relative mt-3">
           <input
             type={showTokenValue ? 'text' : 'password'}
@@ -556,7 +612,7 @@ export function SpotifyConnectCard() {
         </div>
       ) : null}
 
-      {showSetup ? (
+      {showDevTools && showSetup ? (
         <div
           className="mt-3 space-y-1.5 rounded-[16px] p-3.5 text-[12px] leading-relaxed"
           style={{ background: 'var(--surfaceContainer)', color: 'var(--onSurfaceVariant)' }}

@@ -7,6 +7,7 @@ import {
   resolveSpotifyRedirectUri,
   SPOTIFY_PKCE_COOKIE,
   type SpotifyPkceCookiePayload,
+  getRequestOrigin,
 } from '@/lib/spotify/serverConfig';
 
 export const runtime = 'nodejs';
@@ -21,12 +22,22 @@ const SPOTIFY_SCOPES = [
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = getRequestOrigin(request);
+
+  // Spotify no longer accepts "localhost" redirect URIs (only the 127.0.0.1 loopback).
+  // Restart the flow on 127.0.0.1 so the PKCE cookie and callback share a host.
+  const originUrl = new URL(origin);
+  if (originUrl.hostname === 'localhost') {
+    originUrl.hostname = '127.0.0.1';
+    return NextResponse.redirect(new URL(`${url.pathname}${url.search}`, originUrl));
+  }
+
   const { clientId } = getSpotifyServerCredentials();
-  const redirectUri = resolveSpotifyRedirectUri(url.origin);
+  const redirectUri = resolveSpotifyRedirectUri(origin);
   const timeRange = normalizeSpotifyTimeRange(url.searchParams.get('timeRange'));
 
   if (!clientId) {
-    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', url.origin));
+    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', origin));
   }
 
   const codeVerifier = randomBytes(48).toString('base64url');
@@ -54,7 +65,7 @@ export async function GET(request: Request) {
     sealedPkce = sealSessionPayload(pkcePayload);
   } catch {
     return NextResponse.redirect(
-      new URL('/import?spotify_error=session_secret_missing#spotify', url.origin)
+      new URL('/import?spotify_error=session_secret_missing#spotify', origin)
     );
   }
 

@@ -9,6 +9,7 @@ import {
   getSpotifyServerCredentials,
   normalizeSpotifyTimeRange,
   SPOTIFY_SESSION_COOKIE,
+  type SpotifyErrorCode,
   type SpotifySessionCookiePayload,
 } from '@/lib/spotify/serverConfig';
 import {
@@ -35,6 +36,15 @@ async function fetchSpotifyJson<T>(url: string, accessToken: string): Promise<{ 
   }
   const data = (await res.json()) as T;
   return { status: res.status, data };
+}
+
+function errorResponse(code: SpotifyErrorCode, message: string, status: number, clearSession = false) {
+  const response = NextResponse.json(
+    { error: message, code },
+    { status, headers: { 'Cache-Control': 'no-store' } }
+  );
+  if (clearSession) response.cookies.delete(SPOTIFY_SESSION_COOKIE);
+  return response;
 }
 
 export async function POST(request: Request) {
@@ -92,18 +102,32 @@ export async function POST(request: Request) {
   }
 
   if (!token) {
-    return NextResponse.json(
-      { error: 'Spotify session is missing. Please sign in or paste an Access Token.' },
-      { status: 401, headers: { 'Cache-Control': 'no-store' } }
-    );
+    return errorResponse('session_expired', 'Spotify session is missing. Please sign in again.', 401, true);
   }
 
-  const meRes = await fetchSpotifyJson<SpotifyUserProfileRaw>('https://api.spotify.com/v1/me', token);
-  if (meRes.status === 401 || !meRes.data) {
-    return NextResponse.json(
-      { error: 'Spotify token expired or invalid. Please sign in again.' },
-      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+  let meRes: { status: number; data: SpotifyUserProfileRaw | null };
+  try {
+    meRes = await fetchSpotifyJson<SpotifyUserProfileRaw>('https://api.spotify.com/v1/me', token);
+  } catch {
+    return errorResponse('spotify_unavailable', 'Could not reach Spotify. Please try again.', 502);
+  }
+  if (meRes.status === 401) {
+    return errorResponse('session_expired', 'Spotify session expired. Please sign in again.', 401, !manualToken);
+  }
+  if (meRes.status === 403) {
+    // Development-mode apps reject accounts that aren't on the app's user allowlist.
+    return errorResponse(
+      'not_allowlisted',
+      'This Spotify account is not on the app allowlist yet.',
+      403,
+      !manualToken
     );
+  }
+  if (meRes.status === 429) {
+    return errorResponse('rate_limited', 'Spotify rate limit reached. Please try again in a minute.', 429);
+  }
+  if (!meRes.data) {
+    return errorResponse('spotify_unavailable', `Spotify API error (HTTP ${meRes.status}).`, 502);
   }
 
   const [recentRes, topTracksRes, topArtistsRes, savedRes] = await Promise.allSettled([

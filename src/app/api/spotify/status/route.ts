@@ -6,6 +6,7 @@ import {
   resolveSpotifyRedirectUri,
   SPOTIFY_SESSION_COOKIE,
   type SpotifySessionCookiePayload,
+  getRequestOrigin,
 } from '@/lib/spotify/serverConfig';
 
 export const runtime = 'nodejs';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   const { clientId } = getSpotifyServerCredentials();
-  const origin = new URL(request.url).origin;
+  const origin = getRequestOrigin(request);
   const redirectUri = resolveSpotifyRedirectUri(origin);
 
   const cookieStore = await cookies();

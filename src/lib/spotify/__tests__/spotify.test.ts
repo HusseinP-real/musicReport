@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { buildSpotifyPreviewSnapshot } from '@/lib/spotify/preview';
+import { resolveSpotifyRedirectUri } from '@/lib/spotify/serverConfig';
 import { mergeSpotifyLiveRecords, transformSpotifyPayload } from '@/lib/spotify/transform';
 
 describe('Spotify preview snapshot builder', () => {
@@ -132,5 +133,25 @@ describe('Spotify Web API payload transform & deduplication', () => {
     expect(addedCount).toBe(1);
     expect(merged).toHaveLength(2);
     expect(merged[0].trackName).toBe('Plastic Love');
+  });
+});
+
+describe('Spotify redirect URI resolution', () => {
+  const original = process.env.SPOTIFY_REDIRECT_URI;
+  afterEach(() => {
+    if (original === undefined) delete process.env.SPOTIFY_REDIRECT_URI;
+    else process.env.SPOTIFY_REDIRECT_URI = original;
+  });
+
+  it('derives the callback from the request origin by default', () => {
+    delete process.env.SPOTIFY_REDIRECT_URI;
+    expect(resolveSpotifyRedirectUri('https://yoin.example')).toBe('https://yoin.example/api/spotify/callback');
+  });
+
+  it('uses the configured URI only when it matches the request origin', () => {
+    process.env.SPOTIFY_REDIRECT_URI = 'http://127.0.0.1:3000/api/spotify/callback';
+    expect(resolveSpotifyRedirectUri('http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000/api/spotify/callback');
+    // A dev value left in production env must not break the production sign-in.
+    expect(resolveSpotifyRedirectUri('https://yoin.example')).toBe('https://yoin.example/api/spotify/callback');
   });
 });

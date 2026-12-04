@@ -22,6 +22,17 @@ export async function fetchSpotifyStatus(): Promise<SpotifyStatusResponse> {
   return (await res.json()) as SpotifyStatusResponse;
 }
 
+export class SpotifySyncError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = 'SpotifySyncError';
+  }
+}
+
 export async function syncSpotifyLive(options: {
   timeRange: SpotifyTimeRange;
   accessToken?: string;
@@ -36,15 +47,20 @@ export async function syncSpotifyLive(options: {
     cache: 'no-store',
   });
 
-  const data = (await res.json()) as {
+  const data = (await res.json().catch(() => ({}))) as {
     snapshot?: SpotifyLiveSnapshot;
     records?: PlayRecord[];
     artwork?: ArtworkPatch;
     error?: string;
+    code?: string;
   };
 
   if (!res.ok || !data.snapshot || !Array.isArray(data.records)) {
-    throw new Error(data.error || `Spotify sync failed (HTTP ${res.status})`);
+    throw new SpotifySyncError(
+      data.error || `Spotify sync failed (HTTP ${res.status})`,
+      data.code ?? null,
+      res.status
+    );
   }
 
   return {

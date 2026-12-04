@@ -34,6 +34,7 @@ import {
   type NeteaseCountSnapshot,
 } from '@/lib/netease/history';
 import { stripLegacyNeteaseRecords } from '@/lib/netease/transform';
+import { syncSpotifyLive } from '@/lib/spotify/client';
 import type { NeteaseLiveSnapshot } from '@/lib/netease/types';
 import type { SpotifyLiveSnapshot } from '@/lib/spotify/types';
 import {
@@ -107,6 +108,8 @@ interface MusicReportContextValue {
 }
 
 const MusicReportContext = createContext<MusicReportContextValue | null>(null);
+
+const SPOTIFY_AUTO_SYNC_INTERVAL_MS = 30 * 60_000;
 
 const DEMO_RECORDS = buildDemoRecords();
 const DEMO_REFERENCE_NOW = Date.UTC(2026, 11, 1, 22, 30);
@@ -593,6 +596,27 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       setFilter((prev) => ({ ...prev, source: 'all' }));
     }
   }, [availableSources, filter.source, isDemo]);
+
+  // Spotify only exposes the last 50 plays, so top up quietly on each visit while
+  // connected; repeated syncs accumulate a longer, exact history over time.
+  const applySpotifySyncRef = useRef(applySpotifySync);
+  useEffect(() => {
+    applySpotifySyncRef.current = applySpotifySync;
+  }, [applySpotifySync]);
+  const spotifyAutoSyncStarted = useRef(false);
+  useEffect(() => {
+    if (!hydrated || spotifyAutoSyncStarted.current) return;
+    if (!spotifySnapshot || spotifySnapshot.isPreview) return;
+    if (Date.now() - spotifySnapshot.syncedAt < SPOTIFY_AUTO_SYNC_INTERVAL_MS) return;
+    // The OAuth return flow on /import runs its own sync.
+    if (typeof window !== 'undefined' && window.location.search.includes('spotify_')) return;
+    spotifyAutoSyncStarted.current = true;
+    syncSpotifyLive({ timeRange: spotifySnapshot.timeRange })
+      .then((res) => applySpotifySyncRef.current(res.snapshot, res.records, res.artwork))
+      .catch(() => {
+        // Silent: the Spotify card surfaces errors when the user syncs manually.
+      });
+  }, [hydrated, spotifySnapshot]);
 
   // Fill in covers / artist photos for top entities that have none (mainly file
   // imports). Never runs for the demo. Misses are cached for a week, so this

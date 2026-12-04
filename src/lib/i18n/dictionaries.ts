@@ -298,6 +298,19 @@ export interface Dictionary {
     syncedOkPrefix: string;
     syncedOkSuffix: string;
     sessionReadyBadge: string;
+    errors: {
+      access_denied: string;
+      invalid_state: string;
+      token_exchange_failed: string;
+      not_configured: string;
+      session_secret_missing: string;
+      session_expired: string;
+      not_allowlisted: string;
+      rate_limited: string;
+      spotify_unavailable: string;
+      unknown: string;
+    };
+    signInAgainBtn: string;
   };
   netease: {
     cardTitle: string;
@@ -648,8 +661,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       manageLink: '管理连接',
     },
     spotify: {
-      cardTitle: 'Spotify 实时连接 (OAuth 2.0 PKCE)',
-      cardSubtitle: '使用 Spotify 账号授权登录，获取近期播放、Top 单曲/艺人排行与曲库流派分布。',
+      cardTitle: 'Spotify',
+      cardSubtitle: '用 Spotify 账号登录，同步最近播放、Top 单曲 / 艺人与流派。只读权限，数据只存在你的浏览器里。',
       connectedBadge: '已连接',
       previewBadge: '界面预览态',
       readyBadge: 'Token 已就绪',
@@ -673,7 +686,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         long_term: '全部时段',
       },
       apiScopeNote:
-        'Spotify Web API 将申请 user-read-recently-played（最近播放 50 首）、user-top-read（短/中/长期 Top 单曲与艺人）及 user-library-read（红心曲库）。如需多年完整分钟数，仍可在下方导入官方历史 JSON。',
+        'Spotify 每次只开放最近 50 首播放记录。保持连接后，每次打开本站都会自动补上新的播放，记录会越攒越完整。想要多年的完整历史，可在 Spotify 隐私设置申请「Extended streaming history」，再从下方导入 JSON。',
       uiPendingNotice:
         'Spotify OAuth 接口即将接入，当前可点击「预览登录态」查看完整交互界面，或在下方提前配置凭据。',
       topShelfTitle: 'Spotify 近期常听排行 (Top Tracks)',
@@ -683,16 +696,29 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       manageLink: '管理连接',
       setupTitle: '服务端凭据配置指南（.env.local）',
       setupSteps: [
-        '1. 前往 developer.spotify.com/dashboard 创建应用，在 Redirect URIs 中添加 http://localhost:3000/api/spotify/callback。',
-        '2. 复制 .env.example 到 .env.local，填入 NEXT_PUBLIC_SPOTIFY_CLIENT_ID、SPOTIFY_CLIENT_SECRET 与 NEXT_PUBLIC_SPOTIFY_REDIRECT_URI。',
-        '3. 接入 /api/spotify/callback 后，前端将通过 OAuth 2.0 PKCE 换取短期 Access Token 实时拉取听歌排行。',
+        '1. 在 developer.spotify.com/dashboard 创建应用，Redirect URIs 添加 http://127.0.0.1:3000/api/spotify/callback（Spotify 不再接受 localhost）以及线上域名的 /api/spotify/callback。',
+        '2. 复制 .env.example 到 .env.local，填入 SPOTIFY_CLIENT_ID、SPOTIFY_CLIENT_SECRET 和 SESSION_COOKIE_SECRET。',
+        '3. 开发模式的应用只允许 User Management 里添加过的 Spotify 账号登录。',
       ],
       manualTokenToggle: '或手动粘贴 Spotify Access Token 测试',
       manualTokenPlaceholder: '粘贴 Bearer Access Token (BQD...)...',
       previewSyncedToast: '已载入 Spotify 登录态界面预览（可切换时间窗或点击封面换肤）',
       syncedOkPrefix: '已同步 Spotify 实时数据（新增',
       syncedOkSuffix: '条播放记录至浏览器本地）',
-      sessionReadyBadge: 'OAuth 会话就绪',
+      sessionReadyBadge: '已登录',
+      errors: {
+        access_denied: '你取消了 Spotify 授权。需要时可以再点一次登录。',
+        invalid_state: '登录会话已过期或在另一个标签页打开，请重新点击登录。',
+        token_exchange_failed: 'Spotify 登录没有完成，请重试。如果一直失败，可能是应用的回调地址配置有误。',
+        not_configured: '这个站点还没有配置 Spotify 应用凭据。',
+        session_secret_missing: '服务端缺少会话加密密钥（SESSION_COOKIE_SECRET），暂时无法登录。',
+        session_expired: 'Spotify 登录已过期，请重新登录。',
+        not_allowlisted: '这个 Spotify 账号还不在测试名单里。应用处于开发模式，需要作者在 Spotify 后台添加你登录用的邮箱后才能使用。',
+        rate_limited: 'Spotify 请求太频繁了，请过一分钟再试。',
+        spotify_unavailable: '暂时连不上 Spotify，请稍后再试。',
+        unknown: 'Spotify 同步失败，请重试。',
+      },
+      signInAgainBtn: '重新登录',
     },
     netease: {
       cardTitle: '网易云音乐连接 (扫码 / 短信 / Cookie)',
@@ -1047,8 +1073,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       manageLink: 'Manage Sync',
     },
     spotify: {
-      cardTitle: 'Spotify Live Sync (OAuth 2.0 PKCE)',
-      cardSubtitle: 'Sign in with Spotify to fetch recently played tracks, Top Tracks & Artists, and library genre insights.',
+      cardTitle: 'Spotify',
+      cardSubtitle: 'Sign in with Spotify to sync recent plays, top tracks & artists and genres. Read-only, and your data stays in this browser.',
       connectedBadge: 'Connected',
       previewBadge: 'UI Preview',
       readyBadge: 'Token Ready',
@@ -1072,7 +1098,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         long_term: 'All Time',
       },
       apiScopeNote:
-        'Spotify Web API requests user-read-recently-played (last 50 plays), user-top-read (short/medium/long term tracks & artists), and user-library-read. Import your Extended Streaming History JSON below for full multi-year minute totals.',
+        'Spotify only exposes your last 50 plays at a time. Stay connected and every visit tops up new plays automatically, so your history keeps growing. For years of full history, request "Extended streaming history" in Spotify\'s privacy settings and import the JSON below.',
       uiPendingNotice:
         'Spotify OAuth backend is coming next — tap "Preview UI" to explore the connected interface, or pre-fill credentials below.',
       topShelfTitle: 'Spotify Top Tracks',
@@ -1082,16 +1108,29 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       manageLink: 'Manage Sync',
       setupTitle: 'Server Credential Setup (.env.local)',
       setupSteps: [
-        '1. Create an app at developer.spotify.com/dashboard and add http://localhost:3000/api/spotify/callback to Redirect URIs.',
-        '2. Copy .env.example to .env.local and fill in NEXT_PUBLIC_SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, and NEXT_PUBLIC_SPOTIFY_REDIRECT_URI.',
-        '3. Once /api/spotify/callback is wired up, the client will exchange an OAuth 2.0 PKCE code for a short-lived Access Token.',
+        '1. Create an app at developer.spotify.com/dashboard. Add http://127.0.0.1:3000/api/spotify/callback (Spotify rejects localhost) and your production /api/spotify/callback to Redirect URIs.',
+        '2. Copy .env.example to .env.local and fill in SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET and SESSION_COOKIE_SECRET.',
+        '3. Development-mode apps only allow Spotify accounts added under User Management.',
       ],
       manualTokenToggle: 'Or paste a Spotify Access Token manually to test',
       manualTokenPlaceholder: 'Paste Bearer Access Token (BQD...)...',
       previewSyncedToast: 'Loaded Spotify connected UI preview (try switching windows or tapping covers)',
       syncedOkPrefix: 'Synced Spotify live data (added',
       syncedOkSuffix: 'plays to browser vault)',
-      sessionReadyBadge: 'OAuth Session Ready',
+      sessionReadyBadge: 'Signed in',
+      errors: {
+        access_denied: 'You cancelled the Spotify sign-in. Tap sign in again whenever you like.',
+        invalid_state: 'The sign-in session expired or was opened in another tab. Please sign in again.',
+        token_exchange_failed: "Spotify sign-in didn't complete. Please retry; if it keeps failing, the app's redirect URI may be misconfigured.",
+        not_configured: "This site doesn't have Spotify app credentials configured yet.",
+        session_secret_missing: 'The server is missing its session encryption secret (SESSION_COOKIE_SECRET), so sign-in is unavailable.',
+        session_expired: 'Your Spotify sign-in expired. Please sign in again.',
+        not_allowlisted: "This Spotify account isn't on the tester list yet. The app is in development mode, so the owner has to add your Spotify email in the Spotify dashboard first.",
+        rate_limited: 'Too many Spotify requests. Please try again in a minute.',
+        spotify_unavailable: "Couldn't reach Spotify. Please try again later.",
+        unknown: 'Spotify sync failed. Please try again.',
+      },
+      signInAgainBtn: 'Sign in again',
     },
     netease: {
       cardTitle: 'NetEase Cloud Music (QR / SMS / Cookie)',
