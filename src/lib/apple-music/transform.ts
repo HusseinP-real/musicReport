@@ -1,4 +1,4 @@
-import type { PlayRecord } from '@/lib/music/types';
+import type { PlayAggregate, PlayRecord } from '@/lib/music/types';
 import type {
   AppleMusicArtwork,
   AppleMusicLiveSnapshot,
@@ -21,11 +21,13 @@ function normalizeHexBg(bg?: string): string | null {
   return null;
 }
 
-function parseOptionalDate(value: string | undefined, fallback: number): number {
-  if (!value) return fallback;
+function parseOptionalDate(value: string | undefined): number | null {
+  if (!value) return null;
   const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? fallback : parsed;
+  return Number.isNaN(parsed) ? null : parsed;
 }
+
+export const APPLE_MUSIC_DATASET_ID = 'live_apple_music';
 
 export interface RawAppleMusicPayload {
   recentTracks: AppleMusicRawResource[];
@@ -48,7 +50,6 @@ export function transformAppleMusicPayload(
     }
   };
 
-  let cursorTime = now;
   const recentTracks: AppleMusicTrackItem[] = [];
   const records: PlayRecord[] = [];
 
@@ -64,13 +65,10 @@ export function transformAppleMusicPayload(
         ? attr.durationInMillis
         : 210_000;
 
-    // Apple Music recent/played/tracks returns items newest-first without exact per-play timestamps;
-    // step backward cleanly by track duration (or use lastPlayedDate if provided).
-    const stepMs = Math.max(60_000, durationMs);
-    const playedAt = idx === 0
-      ? parseOptionalDate(attr?.lastPlayedDate, cursorTime)
-      : parseOptionalDate(attr?.lastPlayedDate, cursorTime);
-    cursorTime = playedAt - stepMs;
+    // recent/played/tracks is newest-first and usually has no per-play timestamp.
+    // Untimed items become windowed aggregates (see deriveAppleRecentAggregates),
+    // never invented timestamps.
+    const playedAt = parseOptionalDate(attr?.lastPlayedDate);
 
     const genres = Array.isArray(attr?.genreNames) ? attr.genreNames : [];
     countGenres(genres);
@@ -88,6 +86,7 @@ export function transformAppleMusicPayload(
       playedAt,
     });
 
+    if (playedAt === null) return;
     records.push({
       id: `am_live_${id}_${playedAt}`,
       trackName: name,
@@ -97,7 +96,7 @@ export function transformAppleMusicPayload(
       msPlayed: durationMs,
       source: 'apple_music',
       skipped: false,
-      datasetId: 'live_apple_music',
+      datasetId: APPLE_MUSIC_DATASET_ID,
     });
   });
 
@@ -146,6 +145,36 @@ export function transformAppleMusicPayload(
     },
     records,
   };
+}
+
+/**
+ * Untimed recently-played items that are new since the previous sync, as
+ * one-play aggregates in the window (previous sync, this sync]. The list is
+ * newest-first, so new plays are the prefix before the previous list's head.
+ */
+export function deriveAppleRecentAggregates(
+  previous: AppleMusicLiveSnapshot | null,
+  next: AppleMusicLiveSnapshot
+): PlayAggregate[] {
+  const prevHead = previous?.recentTracks[0];
+  const out: PlayAggregate[] = [];
+  for (const item of next.recentTracks) {
+    if (prevHead && item.id === prevHead.id) break;
+    if (item.playedAt !== null) continue; // already an exact PlayRecord
+    out.push({
+      id: `am_recent_${item.id}_${next.syncedAt}`,
+      trackName: item.name,
+      artistName: item.artistName,
+      albumName: item.albumName,
+      plays: 1,
+      msPlayed: item.durationMs,
+      from: previous ? previous.syncedAt : null,
+      to: next.syncedAt,
+      source: 'apple_music',
+      datasetId: APPLE_MUSIC_DATASET_ID,
+    });
+  }
+  return out;
 }
 
 const DEDUPE_WINDOW_MS = 4 * 3_600_000;

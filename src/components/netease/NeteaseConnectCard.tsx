@@ -147,7 +147,7 @@ export function NeteaseConnectCard() {
         });
         setSessionReady(true);
         setRankType(res.snapshot.rankType);
-        const { addedCount } = applyNeteaseSync(res.snapshot, res.records, res.artwork);
+        const { addedCount } = applyNeteaseSync(res.snapshot, res.counts, res.artwork);
         setStatus((prev) => (prev ? { ...prev, hasSession: true } : prev));
         triggerHaptic('success', { force: true });
         setFeedback({

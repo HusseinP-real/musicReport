@@ -8,6 +8,7 @@ import {
 } from '@/lib/apple-music/jwt';
 import {
   formatArtworkUrl,
+  deriveAppleRecentAggregates,
   mergeAppleMusicLiveRecords,
   transformAppleMusicPayload,
 } from '@/lib/apple-music/transform';
@@ -58,7 +59,7 @@ describe('Apple Music ES256 JWT & Live Data Transform', () => {
     expect(valid).toBe(true);
   });
 
-  it('transforms MusicKit API responses into snapshot, PlayRecords, and artwork URLs', () => {
+  it('transforms MusicKit API responses into snapshot and artwork URLs without inventing play times', () => {
     const url = formatArtworkUrl({ url: 'https://is1-ssl.mzstatic.com/image/thumb/{w}x{h}bb.jpg' }, 320);
     expect(url).toBe('https://is1-ssl.mzstatic.com/image/thumb/320x320bb.jpg');
 
@@ -109,9 +110,31 @@ describe('Apple Music ES256 JWT & Live Data Transform', () => {
     expect(snapshot.libraryStats.songCount).toBe(2);
     expect(snapshot.libraryStats.topGenres[0]).toEqual({ name: 'J-Pop', count: 2 });
 
-    expect(records).toHaveLength(1);
-    expect(records[0].source).toBe('apple_music');
-    expect(records[0].msPlayed).toBe(258_000);
+    // No lastPlayedDate → no fake timestamped record; it becomes a windowed aggregate instead.
+    expect(records).toHaveLength(0);
+    expect(snapshot.recentTracks[0].playedAt).toBeNull();
+    const aggs = deriveAppleRecentAggregates(null, snapshot);
+    expect(aggs).toHaveLength(1);
+    expect(aggs[0]).toMatchObject({ plays: 1, msPlayed: 258_000, from: null, to: now, source: 'apple_music' });
+  });
+
+  it('only counts recently-played items that are new since the previous sync', () => {
+    const item = (id: string, name: string) => ({
+      id,
+      attributes: { name, artistName: 'A', albumName: 'Al', durationInMillis: 200_000 },
+    });
+    const empty = { heavyRotation: [], recentlyAdded: [], librarySongs: [] };
+    const t1 = Date.UTC(2026, 11, 1);
+    const t2 = Date.UTC(2026, 11, 2);
+    const first = transformAppleMusicPayload({ ...empty, recentTracks: [item('b', 'B'), item('a', 'A')] }, 'us', t1).snapshot;
+    const second = transformAppleMusicPayload(
+      { ...empty, recentTracks: [item('d', 'D'), item('c', 'C'), item('b', 'B'), item('a', 'A')] },
+      'us',
+      t2
+    ).snapshot;
+    const aggs = deriveAppleRecentAggregates(first, second);
+    expect(aggs.map((a) => a.trackName)).toEqual(['D', 'C']);
+    expect(aggs.every((a) => a.from === t1 && a.to === t2)).toBe(true);
   });
 
   it('deduplicates overlapping Apple Music live plays within 4 hours while keeping new ones', () => {

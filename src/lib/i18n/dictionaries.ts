@@ -53,6 +53,10 @@ export interface Dictionary {
     demoNotice: string;
     localNotice: string;
     neteaseCumulativeNotice: string;
+    timestampsNeededTitle: string;
+    timestampsNeededBody: string;
+    exactPlaysBasisPrefix: string;
+    exactPlaysBasisSuffix: string;
     importCtaDemo: string;
     importCtaAdd: string;
     rangeAria: string;
@@ -429,7 +433,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
       demoNotice: '当前已载入你的 Apple Music Replay 2026 真实听歌数据（Top 20 艺人、Top 100 单曲、流派与月度冠军）；待官方 Play Activity CSV 到达后可在「导入数据」一键替换为逐条完整流水。',
       localNotice: '以下报告全部基于你导入的本地历史文件在浏览器端即时生成，数据不上传服务器。',
-      neteaseCumulativeNotice: '以下报告基于浏览器本地数据即时生成；网易云音乐「全部时段」展示的是历史 Top 100 累计总时长，「近 30 天」仅统计近一周实际播放。',
+      neteaseCumulativeNotice: '报告在浏览器本地生成。网易云只提供累计播放次数：每次同步都会保存一份快照，新增播放按两次同步之间的时间段计入——同步越频繁，月度和近期数据越准确。',
+      timestampsNeededTitle: '需要逐条播放记录',
+      timestampsNeededBody: '当前数据只有播放次数、没有播放时间。导入 Spotify 或 Apple Music 的完整历史（带时间戳）即可解锁听歌人格、时段分布和连续听歌天数。',
+      exactPlaysBasisPrefix: '基于',
+      exactPlaysBasisSuffix: '条带时间戳的播放',
       importCtaDemo: '导入我的数据',
       importCtaAdd: '继续追加导入',
       rangeAria: '时间范围筛选',
@@ -824,7 +832,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       yearEnd2026RangeBadge: '2026.01.01 — 2026.12.31',
       demoNotice: 'Showing your Apple Music Replay 2026 listening summary (Top 20 Artists, Top 100 Songs, Genres & Monthly #1s). Once your Play Activity CSV arrives, import it to replace with exact play-by-play timestamps.',
       localNotice: 'Everything below is computed locally in your browser from your imported history—nothing is uploaded.',
-      neteaseCumulativeNotice: 'Computed locally in your browser. NetEase "All Time" reflects cumulative Top 100 history; "Last 30d" only counts verified recent plays.',
+      neteaseCumulativeNotice: 'Computed locally in your browser. NetEase only exposes cumulative play counts: each sync saves a snapshot and new plays are counted in the window between syncs — the more often you sync, the more precise monthly and recent stats get.',
+      timestampsNeededTitle: 'Needs timestamped plays',
+      timestampsNeededBody: 'Your current data has play counts but no play times. Import your full Spotify or Apple Music history (with timestamps) to unlock your listening persona, hourly rhythm and streaks.',
+      exactPlaysBasisPrefix: 'Based on',
+      exactPlaysBasisSuffix: 'timestamped plays',
       importCtaDemo: 'Import My Data',
       importCtaAdd: 'Add More Files',
       rangeAria: 'Time range filter',

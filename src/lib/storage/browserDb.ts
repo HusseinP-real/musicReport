@@ -195,6 +195,11 @@ export async function saveBrowserState(state: PersistedBrowserState): Promise<vo
     const serialized = JSON.stringify({
       ...state,
       records: state.records.slice(0, 12_000),
+      // Keep the baseline snapshot plus the most recent ones.
+      neteaseHistory:
+        state.neteaseHistory && state.neteaseHistory.length > 30
+          ? [state.neteaseHistory[0], ...state.neteaseHistory.slice(-29)]
+          : state.neteaseHistory,
     });
     if (serialized.length < 4_200_000) {
       window.localStorage.setItem(FALLBACK_LS_KEY, serialized);

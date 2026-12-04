@@ -33,7 +33,8 @@ export interface AppleMusicTrackItem {
   artworkUrl: string | null;
   bgColor: string | null;
   genres: string[];
-  playedAt: number;
+  /** Real play time when MusicKit provides one; `null` when only the order is known. */
+  playedAt: number | null;
 }
 
 export interface AppleMusicRotationItem {

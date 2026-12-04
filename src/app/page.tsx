@@ -127,6 +127,13 @@ export default function OverviewPage() {
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
 
+  /** Persona, hourly rhythm, streaks and per-day stats need real per-play timestamps. */
+  const hasTimeOfDay = report.fidelity.hasTimeOfDay;
+  const exactBasisLabel =
+    report.fidelity.approxPlays > 0
+      ? `${t.overview.exactPlaysBasisPrefix} ${report.fidelity.exactPlays.toLocaleString()} ${t.overview.exactPlaysBasisSuffix}`
+      : null;
+
   const topArtist = report.topArtists[0] ?? null;
   const topArtistPalette = useMemo(
     () => (topArtist ? cardPaletteForKey(topArtist.name, dark) : { pal: 'var(--primary)', acc: 'var(--primary)', hue: 288 }),
@@ -175,10 +182,14 @@ export default function OverviewPage() {
           <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium" style={{ color: 'var(--primary)' }}>
             <Calendar size={15} />
             <span className="tabular-nums">{dateSpanLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {report.activeDays} {t.overview.activeDaysSuffix}
-            </span>
+            {hasTimeOfDay ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {report.activeDays} {t.overview.activeDaysSuffix}
+                </span>
+              </>
+            ) : null}
           </div>
           <h1 className="font-rond text-[32px] font-semibold leading-tight tracking-tight sm:text-[38px]">
             {filter.range === '2026' ? t.overview.yearEnd2026HeroTitle : t.overview.heroTitle}
@@ -256,7 +267,9 @@ export default function OverviewPage() {
               <div className="text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
                 {t.overview.dailyAvgLabel}
               </div>
-              <div className="tabular-nums mt-0.5 text-[16px] font-semibold">{report.avgDailyMinutes}m</div>
+              <div className="tabular-nums mt-0.5 text-[16px] font-semibold">
+                {hasTimeOfDay ? `${report.avgDailyMinutes}m` : t.overview.emptyValue}
+              </div>
             </div>
             <div>
               <div className="text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
@@ -357,7 +370,9 @@ export default function OverviewPage() {
               <span className="text-[12px] font-medium" style={{ color: 'var(--onSurfaceVariant)' }}>
                 {t.overview.personaLabel}
               </span>
-              <h2 className="font-rond mt-1 text-[20px] font-semibold sm:text-[22px]">{personaCopy.title}</h2>
+              <h2 className="font-rond mt-1 text-[20px] font-semibold sm:text-[22px]">
+                {hasTimeOfDay ? personaCopy.title : t.overview.timestampsNeededTitle}
+              </h2>
             </div>
             <MaterialShape
               shape={report.persona.badgeShape}
@@ -371,10 +386,10 @@ export default function OverviewPage() {
           </div>
 
           <p className="mt-2 text-[12px] leading-relaxed" style={{ color: 'var(--onSurfaceVariant)' }}>
-            {personaCopy.subtitle}
+            {hasTimeOfDay ? personaCopy.subtitle : t.overview.timestampsNeededBody}
           </p>
 
-          <div className="mt-4 flex items-center justify-between text-[12px]">
+          <div className={`mt-4 items-center justify-between text-[12px] ${hasTimeOfDay ? 'flex' : 'hidden'}`}>
             <span
               className="tabular-nums rounded-full px-2.5 py-1 font-medium"
               style={{
@@ -425,11 +440,13 @@ export default function OverviewPage() {
                 {t.overview.mostIntenseDayLabel}
               </span>
               <b className="tabular-nums truncate font-semibold">
-                {report.highlights.mostIntenseDay ? report.highlights.mostIntenseDay.date : t.overview.emptyValue}
+                {hasTimeOfDay && report.highlights.mostIntenseDay
+                  ? report.highlights.mostIntenseDay.date
+                  : t.overview.emptyValue}
               </b>
             </div>
             <span className="tabular-nums shrink-0 text-[12px] font-semibold" style={{ color: 'var(--tertiary)' }}>
-              {report.highlights.mostIntenseDay
+              {hasTimeOfDay && report.highlights.mostIntenseDay
                 ? `${report.highlights.mostIntenseDay.minutes} ${t.overview.minutesUnit} · ${report.highlights.mostIntenseDay.plays} ${t.overview.playsUnit}`
                 : ''}
             </span>
@@ -605,22 +622,35 @@ export default function OverviewPage() {
             <div>
               <h3 className="font-rond text-[18px] font-semibold">{t.overview.rhythmTitle}</h3>
               <p className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
-                {activeHourBucket
+                {!hasTimeOfDay
+                  ? t.overview.timestampsNeededTitle
+                  : activeHourBucket
                   ? `${activeHourBucket.label} · ${activeHourBucket.totalMinutes.toLocaleString()} ${t.overview.minutesUnit} · ${activeHourBucket.playCount.toLocaleString()} ${t.overview.playsUnit}`
                   : `${t.overview.peakLabel} ${report.highlights.peakHourLabel}`}
               </p>
             </div>
-            <span
-              className="tabular-nums rounded-full px-2.5 py-1 text-[11px] font-semibold"
-              style={{
-                background: 'var(--tertiaryContainer)',
-                color: 'var(--onTertiaryContainer)',
-              }}
-            >
-              {t.overview.peakLabel} {report.highlights.peakHourLabel}
-            </span>
+            {hasTimeOfDay ? (
+              <span
+                className="tabular-nums rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                style={{
+                  background: 'var(--tertiaryContainer)',
+                  color: 'var(--onTertiaryContainer)',
+                }}
+              >
+                {t.overview.peakLabel} {report.highlights.peakHourLabel}
+              </span>
+            ) : null}
           </div>
 
+          {!hasTimeOfDay ? (
+            <div
+              className="flex h-40 items-center justify-center px-4 text-center text-[13px] leading-relaxed"
+              style={{ color: 'var(--onSurfaceVariant)' }}
+            >
+              {t.overview.timestampsNeededBody}
+            </div>
+          ) : (
+          <>
           <div className="flex h-40 items-end gap-[2px] pt-2 sm:gap-1">
             {report.hourlyDistribution.map((bucket) => {
               const pct = Math.max(6, Math.round((bucket.totalMinutes / maxHourlyMins) * 100));
@@ -665,6 +695,13 @@ export default function OverviewPage() {
             <span>18:00</span>
             <span>23:00</span>
           </div>
+          {exactBasisLabel ? (
+            <p className="tabular-nums mt-2 text-[11px]" style={{ color: 'var(--onSurfaceVariant)' }}>
+              {exactBasisLabel}
+            </p>
+          ) : null}
+          </>
+          )}
         </div>
       </section>
 

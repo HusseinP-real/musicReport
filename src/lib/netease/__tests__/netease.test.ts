@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { filterRecords } from '@/lib/music/analytics';
+import { buildMusicReport } from '@/lib/music/analytics';
+import type { PlayAggregate } from '@/lib/music/types';
+import {
+  appendNeteaseSnapshot,
+  deriveNeteaseAggregates,
+  type NeteaseCountSnapshot,
+} from '@/lib/netease/history';
 import { buildNeteasePreviewSnapshot } from '@/lib/netease/preview';
-import { replaceNeteaseLiveRecords, transformNeteasePayload } from '@/lib/netease/transform';
+import { stripLegacyNeteaseRecords, transformNeteasePayload } from '@/lib/netease/transform';
 
 describe('NetEase Cloud Music preview snapshot builder', () => {
   it('builds a valid preview snapshot with hex colors, svg covers, and custom uid', () => {
@@ -41,20 +47,38 @@ describe('NetEase Cloud Music preview snapshot builder', () => {
   });
 });
 
-describe('NetEase Cloud Music API payload transform & replacement', () => {
-  it('transforms user detail and Top 100 record entries into snapshot and PlayRecords', () => {
+const DAY = 86_400_000;
+
+function song(id: number, name: string, artist = '万能青年旅店', dt = 200_000) {
+  return { id, name, dt, ar: [{ name: artist }], al: { name: `${name} 专辑` } };
+}
+
+function sync(
+  now: number,
+  all: [number, string, number][],
+  week: [number, string, number][] = []
+): NeteaseCountSnapshot {
+  return transformNeteasePayload(
+    {
+      uid: '1',
+      entries: all.map(([id, name, playCount]) => ({ playCount, song: song(id, name) })),
+      weekEntries: week.map(([id, name, playCount]) => ({ playCount, song: song(id, name) })),
+    },
+    { rankType: 'all', loginMethod: 'qr' },
+    now
+  ).counts;
+}
+
+const plays = (aggs: PlayAggregate[], name?: string) =>
+  aggs.filter((a) => !name || a.trackName === name).reduce((acc, a) => acc + a.plays, 0);
+
+describe('NetEase payload transform', () => {
+  it('turns user detail and Top 100 entries into a profile snapshot and raw count snapshot', () => {
     const now = 1_760_000_000_000;
-    const { snapshot, records } = transformNeteasePayload(
+    const { snapshot, counts } = transformNeteasePayload(
       {
         uid: '32953014',
-        detail: {
-          level: 8,
-          listenSongs: 9876,
-          profile: {
-            nickname: '余韻云村听众',
-            vipType: 11,
-          },
-        },
+        detail: { level: 8, listenSongs: 9876, profile: { nickname: '余韻云村听众', vipType: 11 } },
         entries: [
           {
             playCount: 5,
@@ -78,105 +102,92 @@ describe('NetEase Cloud Music API payload transform & replacement', () => {
     expect(snapshot.level).toBe(8);
     expect(snapshot.topTracks[0].artworkUrl).toBe('https://p1.music.126.net/cover.jpg?param=320y320');
     expect(snapshot.topTracks[0].bgColor).toMatch(/^#[0-9A-Fa-f]{6}$/);
-    expect(records).toHaveLength(5);
-    expect(records[0].source).toBe('netease');
-    expect(records[0].datasetId).toBe('live_netease');
+    // Weekly mode: the main list is the weekly list, there is no cumulative data.
+    expect(counts).toMatchObject({ takenAt: now, hasAll: false, all: [] });
+    expect(counts.week[0]).toMatchObject({ id: '1001', name: '山海', count: 5, durationMs: 251000 });
   });
 
-  it('replaces previous live_netease records while preserving other sources', () => {
-    const existing = [
-      {
-        id: 'sp_keep',
-        trackName: 'After Hours',
-        artistName: 'The Weeknd',
-        albumName: 'After Hours',
-        playedAt: 1000,
-        msPlayed: 200000,
-        source: 'spotify' as const,
-        datasetId: 'src_spotify',
-      },
-      {
-        id: 'ne_old',
-        trackName: 'Old Track',
-        artistName: 'Old Artist',
-        albumName: 'Old Album',
-        playedAt: 2000,
-        msPlayed: 200000,
-        source: 'netease' as const,
-        datasetId: 'live_netease',
-      },
-    ];
-    const incoming = [
-      {
-        id: 'ne_new',
-        trackName: '山海',
-        artistName: '草东没有派对',
-        albumName: '丑奴儿',
-        playedAt: 3000,
-        msPlayed: 251000,
-        source: 'netease' as const,
-        datasetId: 'live_netease',
-      },
-    ];
-
-    const { merged, addedCount } = replaceNeteaseLiveRecords(existing, incoming);
-    expect(addedCount).toBe(1);
-    expect(merged.map((r) => r.id)).toEqual(['ne_new', 'sp_keep']);
-  });
-
-  it('preserves high play counts (>120) and places historical all-time plays strictly older than 30d when weekEntries is empty', () => {
-    const now = 1_760_000_000_000;
-    const { records } = transformNeteasePayload(
-      {
-        uid: '32953014',
-        entries: [
-          {
-            playCount: 350,
-            song: {
-              id: 2002,
-              name: '杀死那个石家庄人',
-              dt: 280000,
-              ar: [{ name: '万能青年旅店' }],
-              al: { name: '万能青年旅店' },
-            },
-          },
-        ],
-        weekEntries: [],
-      },
+  it('never invents counts from the ranking score or from playlist fallbacks', () => {
+    const { counts } = transformNeteasePayload(
+      { uid: '1', entries: [{ score: 100, song: song(1, 'Liked') }], isPlaylistFallback: true },
       { rankType: 'all', loginMethod: 'qr' },
-      now
+      1000
     );
-
-    expect(records).toHaveLength(350);
-    for (const r of records) {
-      expect(r.playedAt).toBeLessThanOrEqual(now - 31 * 86_400_000);
-    }
-
-    expect(filterRecords(records, { range: '30d', source: 'all' }, now)).toHaveLength(0);
-    expect(filterRecords(records, { range: 'all', source: 'all' }, now)).toHaveLength(350);
+    expect(counts.isPlaylistFallback).toBe(true);
+    expect(deriveNeteaseAggregates([counts])).toEqual([]);
   });
 
-  it('places only verified weekEntries inside the 30d window when rankType is all', () => {
-    const now = 1_760_000_000_000;
-    const song = {
-      id: 2002,
-      name: '杀死那个石家庄人',
-      dt: 280000,
-      ar: [{ name: '万能青年旅店' }],
-      al: { name: '万能青年旅店' },
-    };
-    const { records } = transformNeteasePayload(
-      {
-        uid: '32953014',
-        entries: [{ playCount: 350, song }],
-        weekEntries: [{ playCount: 5, song }],
-      },
-      { rankType: 'all', loginMethod: 'qr' },
-      now
-    );
+  it('strips legacy NetEase PlayRecords (invented timestamps) but keeps other sources', () => {
+    const base = { albumName: 'x', msPlayed: 1, trackName: 't', artistName: 'a' };
+    const kept = stripLegacyNeteaseRecords([
+      { ...base, id: '1', playedAt: 1, source: 'spotify', datasetId: 'src_1' },
+      { ...base, id: '2', playedAt: 2, source: 'netease', datasetId: 'live_netease' },
+    ]);
+    expect(kept.map((r) => r.id)).toEqual(['1']);
+  });
+});
 
-    expect(records).toHaveLength(350);
-    expect(filterRecords(records, { range: '30d', source: 'all' }, now)).toHaveLength(5);
-    expect(filterRecords(records, { range: 'all', source: 'all' }, now)).toHaveLength(350);
+describe('NetEase snapshot history → windowed play aggregates', () => {
+  const T0 = Date.UTC(2026, 9, 1);
+
+  it('first sync: weekData lands in the last 7 days, the rest has unknown time', () => {
+    const aggs = deriveNeteaseAggregates([sync(T0, [[1, '杀死那个石家庄人', 350]], [[1, '杀死那个石家庄人', 5]])]);
+    expect(plays(aggs)).toBe(350);
+    const recent = aggs.filter((a) => a.from !== null);
+    expect(plays(recent)).toBe(5);
+    expect(recent[0]).toMatchObject({ from: T0 - 7 * DAY, to: T0 });
+    expect(aggs.find((a) => a.from === null)).toMatchObject({ plays: 345, to: T0 - 7 * DAY });
+  });
+
+  it('later syncs add only the real delta, inside the window between syncs', () => {
+    const T1 = T0 + 3 * DAY;
+    const history = [sync(T0, [[1, 'A', 100], [2, 'B', 50]]), sync(T1, [[1, 'A', 112], [2, 'B', 50]], [[1, 'A', 12]])];
+    const aggs = deriveNeteaseAggregates(history);
+    expect(plays(aggs, 'A')).toBe(112);
+    expect(plays(aggs, 'B')).toBe(50);
+    const delta = aggs.filter((a) => a.trackName === 'A' && a.from === T0);
+    expect(delta).toHaveLength(1);
+    expect(delta[0]).toMatchObject({ plays: 12, to: T1 });
+  });
+
+  it('splits a long gap using weekData so 30d stays honest', () => {
+    const T1 = T0 + 60 * DAY;
+    const aggs = deriveNeteaseAggregates([sync(T0, [[1, 'A', 100]]), sync(T1, [[1, 'A', 130]], [[1, 'A', 4]])]);
+    expect(aggs.find((a) => a.from === T1 - 7 * DAY)).toMatchObject({ plays: 4, to: T1 });
+    expect(aggs.find((a) => a.from === T0)).toMatchObject({ plays: 26, to: T1 - 7 * DAY });
+    const report = buildMusicReport([], { range: '30d', source: 'all' }, T1, aggs);
+    expect(report.totalPlays).toBe(4);
+  });
+
+  it('does not double count a song that drops out of the Top 100 and comes back', () => {
+    const history = [
+      sync(T0, [[1, 'A', 40], [2, 'B', 10]]),
+      sync(T0 + 10 * DAY, [[1, 'A', 45]]), // B fell out of the list
+      sync(T0 + 20 * DAY, [[1, 'A', 45], [2, 'B', 13]]),
+    ];
+    expect(plays(deriveNeteaseAggregates(history), 'B')).toBe(13);
+  });
+
+  it('counts week-only songs once, then only their growth when they enter the Top 100', () => {
+    const history = [
+      sync(T0, [[1, 'A', 40]], [[9, 'New', 3]]),
+      sync(T0 + 2 * DAY, [[1, 'A', 40]], [[9, 'New', 5]]),
+      sync(T0 + 9 * DAY, [[1, 'A', 40], [9, 'New', 8]], [[9, 'New', 3]]),
+    ];
+    expect(plays(deriveNeteaseAggregates(history), 'New')).toBe(8);
+  });
+
+  it('appendNeteaseSnapshot coalesces quick re-syncs and caps history keeping the baseline', () => {
+    let history: NeteaseCountSnapshot[] = [];
+    for (let i = 0; i < 10; i++) history = appendNeteaseSnapshot(history, sync(T0 + i * DAY, [[1, 'A', 10 + i]]), 5);
+    expect(history).toHaveLength(5);
+    expect(history[0].takenAt).toBe(T0);
+    expect(history[4].takenAt).toBe(T0 + 9 * DAY);
+    // Dropping middle snapshots widens windows but keeps the total exact.
+    expect(plays(deriveNeteaseAggregates(history))).toBe(19);
+
+    const quick = appendNeteaseSnapshot(history, sync(T0 + 9 * DAY + 60_000, [[1, 'A', 20]]), 5);
+    expect(quick).toHaveLength(5);
+    expect(plays(deriveNeteaseAggregates(quick))).toBe(20);
   });
 });

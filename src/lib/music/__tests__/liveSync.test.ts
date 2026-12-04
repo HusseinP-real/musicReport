@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { transformAppleMusicPayload } from '@/lib/apple-music/transform';
-import { buildMusicReport, filterRecords, getEntityDetail } from '@/lib/music/analytics';
+import { buildMusicReport, filterAggregates, filterRecords, getEntityDetail } from '@/lib/music/analytics';
 import { buildDemoRecords } from '@/lib/music/demoData';
 import { mergeLiveSyncIntoDataset } from '@/lib/music/liveSync';
 import type { PlayRecord, ReportFilter } from '@/lib/music/types';
+import { deriveNeteaseAggregates } from '@/lib/netease/history';
 import { transformNeteasePayload } from '@/lib/netease/transform';
 import { transformSpotifyPayload } from '@/lib/spotify/transform';
 
@@ -26,7 +27,12 @@ function netease() {
     },
     { rankType: 'all', loginMethod: 'qr' },
     NOW
-  ).records;
+  ).counts;
+}
+
+/** NetEase has no timestamps: its plays are windowed aggregates derived from count snapshots. */
+function neteaseAggregates() {
+  return deriveNeteaseAggregates([netease()]);
 }
 
 function spotify() {
@@ -58,8 +64,8 @@ function appleMusic() {
   return transformAppleMusicPayload(
     {
       recentTracks: [
-        { id: 'a1', type: 'songs', attributes: { name: 'AM Song A', artistName: 'AM Artist', albumName: 'AM Album', durationInMillis: 240_000 } },
-        { id: 'a2', type: 'songs', attributes: { name: 'AM Song B', artistName: 'AM Artist', albumName: 'AM Album', durationInMillis: 240_000 } },
+        { id: 'a1', type: 'songs', attributes: { name: 'AM Song A', artistName: 'AM Artist', albumName: 'AM Album', durationInMillis: 240_000, lastPlayedDate: new Date(NOW - DAY).toISOString() } },
+        { id: 'a2', type: 'songs', attributes: { name: 'AM Song B', artistName: 'AM Artist', albumName: 'AM Album', durationInMillis: 240_000, lastPlayedDate: new Date(NOW - 2 * DAY).toISOString() } },
       ],
       heavyRotation: [],
       recentlyAdded: [],
@@ -83,7 +89,6 @@ function expectNoDemo(records: PlayRecord[]) {
 
 describe('live sync replaces demo data', () => {
   it.each([
-    ['netease', netease],
     ['spotify', spotify],
     ['apple_music', appleMusic],
   ] as const)('%s: first sync drops every demo record from the report', (platform, build) => {
@@ -101,10 +106,18 @@ describe('live sync replaces demo data', () => {
     }
   });
 
+  it('netease: report is built purely from aggregates, with no demo records', () => {
+    const aggs = neteaseAggregates();
+    const report = buildMusicReport([], ALL, NOW, aggs);
+    expect(report.totalPlays).toBe(50);
+    expect(report.fidelity).toMatchObject({ exactPlays: 0, approxPlays: 50, hasTimeOfDay: false });
+    expect(report.sourceBreakdown.map((s) => s.source)).toEqual(['netease']);
+    expect(report.topTracks[0].name).toBe('NE Song A');
+  });
+
   it('later syncs from other platforms keep the first platform and still never bring demo back', () => {
     let state = { isDemo: true, records: DEMO };
     for (const [platform, build] of [
-      ['netease', netease],
       ['spotify', spotify],
       ['apple_music', appleMusic],
     ] as const) {
@@ -113,42 +126,35 @@ describe('live sync replaces demo data', () => {
     }
     expectNoDemo(state.records);
     const sources = new Set(state.records.map((r) => r.source));
-    expect(sources).toEqual(new Set(['netease', 'spotify', 'apple_music']));
-  });
-
-  it('re-syncing NetEase replaces (not duplicates) its own records', () => {
-    const first = mergeLiveSyncIntoDataset({ isDemo: true, records: DEMO }, 'netease', netease()).merged;
-    const second = mergeLiveSyncIntoDataset({ isDemo: false, records: first }, 'netease', netease()).merged;
-    expect(second).toHaveLength(first.length);
+    expect(sources).toEqual(new Set(['spotify', 'apple_music']));
   });
 });
 
 describe('filters on real (live) data', () => {
-  const ne = netease();
+  const ne = neteaseAggregates();
   const sp = spotify();
   const am = appleMusic();
-  let records = mergeLiveSyncIntoDataset({ isDemo: true, records: DEMO }, 'netease', ne).merged;
-  records = mergeLiveSyncIntoDataset({ isDemo: false, records }, 'spotify', sp).merged;
+  let records = mergeLiveSyncIntoDataset({ isDemo: true, records: DEMO }, 'spotify', sp).merged;
   records = mergeLiveSyncIntoDataset({ isDemo: false, records }, 'apple_music', am).merged;
 
   it('source filter isolates each platform', () => {
     for (const [source, expected] of [
-      ['netease', ne.length],
+      ['netease', 50],
       ['spotify', sp.length],
       ['apple_music', am.length],
     ] as const) {
       const filtered = filterRecords(records, { range: 'all', source }, NOW);
-      expect(filtered).toHaveLength(expected);
       expect(filtered.every((r) => r.source === source)).toBe(true);
-      expect(buildMusicReport(records, { range: 'all', source }, NOW).totalPlays).toBe(expected);
+      expect(filterAggregates(ne, { range: 'all', source }, NOW).every((a) => a.source === source)).toBe(true);
+      expect(buildMusicReport(records, { range: 'all', source }, NOW, ne).totalPlays).toBe(expected);
     }
   });
 
   it('30d only counts NetEase weekData plays, never cumulative history', () => {
-    const neLast30 = filterRecords(records, { range: '30d', source: 'netease' }, NOW);
-    expect(neLast30).toHaveLength(3);
+    const neLast30 = filterAggregates(ne, { range: '30d', source: 'netease' }, NOW);
+    expect(neLast30.reduce((acc, a) => acc + a.plays, 0)).toBe(3);
     expect(neLast30.every((r) => r.trackName === 'NE Song A')).toBe(true);
-    expect(neLast30.every((r) => r.playedAt >= NOW - 7 * DAY)).toBe(true);
+    expect(neLast30.every((r) => r.from !== null && r.from >= NOW - 7 * DAY)).toBe(true);
   });
 
   it('Spotify uses real played_at timestamps for 30d / 90d', () => {
@@ -157,19 +163,25 @@ describe('filters on real (live) data', () => {
   });
 
   it('time ranges are nested: 30d ⊆ 90d ⊆ 1y ⊆ all', () => {
-    const count = (range: ReportFilter['range']) => filterRecords(records, { range, source: 'all' }, NOW).length;
+    const count = (range: ReportFilter['range']) =>
+      buildMusicReport(records, { range, source: 'all' }, NOW, ne).totalPlays;
     expect(count('30d')).toBeLessThanOrEqual(count('90d'));
     expect(count('90d')).toBeLessThanOrEqual(count('1y'));
     expect(count('1y')).toBeLessThanOrEqual(count('all'));
-    expect(count('all')).toBe(records.length);
+    expect(count('all')).toBe(records.length + 50);
   });
 
   it('Rankings detail uses the same filtered set as the ranked list', () => {
     const filter: ReportFilter = { range: '30d', source: 'all' };
-    const report = buildMusicReport(records, filter, NOW);
+    const report = buildMusicReport(records, filter, NOW, ne);
     const entity = report.topTracks.find((t) => t.name === 'NE Song A');
     expect(entity).toBeDefined();
-    const detail = getEntityDetail(filterRecords(records, filter, NOW), 'track', entity!);
+    const detail = getEntityDetail(
+      filterRecords(records, filter, NOW),
+      'track',
+      entity!,
+      filterAggregates(ne, filter, NOW)
+    );
     const detailPlays = detail.sources.reduce((acc, s) => acc + s.plays, 0);
     expect(detailPlays).toBe(entity!.playCount);
   });

@@ -15,6 +15,41 @@ export interface PlayRecord {
   datasetId?: string;
 }
 
+/**
+ * A count of plays known to have happened somewhere inside a time window, without
+ * per-play timestamps. Produced by platforms that only expose cumulative counts
+ * (NetEase `user/record`) or untimed "recently played" lists (Apple Music).
+ *
+ * Aggregates feed totals, rankings and (when the window is bounded) the monthly
+ * trend, but never time-of-day / streak / per-day metrics.
+ */
+export interface PlayAggregate {
+  id: string;
+  trackName: string;
+  artistName: string;
+  albumName: string;
+  plays: number;
+  msPlayed: number;
+  /** Window start (exclusive). `null` = unknown: any time before `to`. */
+  from: number | null;
+  /** Window end (inclusive). */
+  to: number;
+  source: MusicSource;
+  datasetId: string;
+}
+
+/** How much of the current report is backed by real per-play timestamps. */
+export interface ReportFidelity {
+  /** Plays with an exact timestamp (file imports, Spotify recently-played). */
+  exactPlays: number;
+  /** Plays only known as counts inside a window (NetEase, Apple Music recents). */
+  approxPlays: number;
+  /** Percentage of plays that are exact (0–100). */
+  exactSharePercent: number;
+  /** Enough exact plays for hour-of-day, persona, streak and peak-day metrics. */
+  hasTimeOfDay: boolean;
+}
+
 export interface ImportedSourceMeta {
   id: string;
   fileName: string;
@@ -109,6 +144,7 @@ export interface MusicReport {
   weekdayDistribution: WeekdayBucket[];
   monthlyTrend: MonthlyBucket[];
   sourceBreakdown: SourceBreakdownItem[];
+  fidelity: ReportFidelity;
   persona: ListeningPersona;
   highlights: {
     peakHour: number;

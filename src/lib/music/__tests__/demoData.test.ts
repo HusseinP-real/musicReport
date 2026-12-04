@@ -59,9 +59,10 @@ describe('Apple Music Replay 2026 demo dataset', () => {
   });
 
   it('orders Top 3 Albums correctly and includes all 12 Replay albums', () => {
+    // "Whatever's Clever!" tracks credited to "Charlie Puth & <feature>" fold into one album.
     expect(report.topAlbums.slice(0, 3).map((a) => `${a.name}::${a.subtitle}`)).toEqual([
-      'Day and Night::Carly Rae Jepsen',
       "Whatever's Clever!::Charlie Puth",
+      'Day and Night::Carly Rae Jepsen',
       'Hurry Up Tomorrow (Video Edition)::The Weeknd',
     ]);
 

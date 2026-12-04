@@ -1,7 +1,7 @@
 'use client';
 
 import type { ArtworkPatch } from '@/lib/music/artwork';
-import type { PlayRecord } from '@/lib/music/types';
+import type { NeteaseCountSnapshot } from './history';
 import type { NeteaseLiveSnapshot, NeteaseLoginMethod, NeteaseRankType } from './types';
 
 export interface NeteaseStatusResponse {
@@ -113,7 +113,7 @@ export async function syncNeteaseLive(options: {
   loginMethod: NeteaseLoginMethod;
   uid?: string;
   cookie?: string;
-}): Promise<{ snapshot: NeteaseLiveSnapshot; records: PlayRecord[]; artwork?: ArtworkPatch }> {
+}): Promise<{ snapshot: NeteaseLiveSnapshot; counts: NeteaseCountSnapshot; artwork?: ArtworkPatch }> {
   const res = await fetch('/api/netease/sync', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -122,16 +122,16 @@ export async function syncNeteaseLive(options: {
   });
   const data = (await res.json()) as {
     snapshot?: NeteaseLiveSnapshot;
-    records?: PlayRecord[];
+    counts?: NeteaseCountSnapshot;
     artwork?: ArtworkPatch;
     error?: string;
   };
-  if (!res.ok || !data.snapshot || !Array.isArray(data.records)) {
+  if (!res.ok || !data.snapshot || !data.counts) {
     throw new Error(data.error || `NetEase sync failed (HTTP ${res.status})`);
   }
   return {
     snapshot: data.snapshot,
-    records: data.records,
+    counts: data.counts,
     artwork: data.artwork,
   };
 }

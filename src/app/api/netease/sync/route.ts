@@ -303,7 +303,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { snapshot, records, artwork } = transformNeteasePayload(
+    const { snapshot, counts, artwork } = transformNeteasePayload(
       { uid, detail, nickname, entries, weekEntries, isPlaylistFallback },
       { rankType: effectiveRankType, loginMethod }
     );
@@ -315,7 +315,7 @@ export async function POST(request: Request) {
     });
 
     const response = NextResponse.json(
-      { snapshot, records, artwork },
+      { snapshot, counts, artwork },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BACKUP_FORMAT,
+  CURRENT_SCHEMA_VERSION,
+  migratePersistedState,
   parseBackupBundle,
   serializeBackupBundle,
   type PersistedBrowserState,
@@ -55,5 +57,42 @@ describe('Local browser backup bundle serializer & parser', () => {
   it('rejects malformed or unsupported backup files', () => {
     expect(() => parseBackupBundle('not json')).toThrow();
     expect(() => parseBackupBundle(JSON.stringify({ format: 'other', records: [] }))).toThrow();
+  });
+
+  it('migrates v1 saves: drops NetEase records with invented timestamps and asks for a re-sync', () => {
+    const base = { albumName: 'x', msPlayed: 1, trackName: 't', artistName: 'a' };
+    const { state, needsNeteaseResync } = migratePersistedState({
+      isDemo: false,
+      records: [
+        { ...base, id: '1', playedAt: 1, source: 'spotify', datasetId: 'src_1' },
+        { ...base, id: '2', playedAt: 2, source: 'netease', datasetId: 'live_netease' },
+      ],
+      sources: [],
+      appleMusicSnapshot: null,
+      spotifySnapshot: null,
+      neteaseSnapshot: null,
+    });
+    expect(state.records.map((r) => r.id)).toEqual(['1']);
+    expect(state.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(needsNeteaseResync).toBe(true);
+  });
+
+  it('round-trips NetEase count history and aggregates', () => {
+    const restored = parseBackupBundle(
+      serializeBackupBundle({
+        isDemo: false,
+        records: [],
+        sources: [],
+        appleMusicSnapshot: null,
+        spotifySnapshot: null,
+        neteaseSnapshot: null,
+        neteaseHistory: [
+          { takenAt: 5, hasAll: true, week: [], all: [{ id: '1', name: 'A', artist: 'B', album: 'C', durationMs: 1, count: 3 }] },
+        ],
+      })
+    );
+    expect(restored.isDemo).toBe(false);
+    expect(restored.neteaseHistory?.[0].all[0].count).toBe(3);
+    expect(migratePersistedState(restored).needsNeteaseResync).toBe(false);
   });
 });

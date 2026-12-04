@@ -111,7 +111,7 @@ describe('artwork index helpers', () => {
 
 describe('live sync artwork', () => {
   it('NetEase sync yields album covers keyed like ranked entities, plus the profile avatar', () => {
-    const { artwork, snapshot, records } = transformNeteasePayload(
+    const { artwork, snapshot, counts } = transformNeteasePayload(
       {
         uid: '1',
         detail: { profile: { nickname: 'n', avatarUrl: 'http://p1.music.126.net/av.jpg' } },
@@ -125,7 +125,7 @@ describe('live sync artwork', () => {
       { rankType: 'all', loginMethod: 'qr' },
       NOW
     );
-    const r = records[0];
+    const r = { trackName: counts.all[0].name, artistName: counts.all[0].artist, albumName: counts.all[0].album };
     expect(artwork.tracks?.[`${r.trackName}::${r.artistName}`]?.url).toMatch(/^https:\/\/p1\.music\.126\.net\/c\.jpg/);
     expect(artwork.albums?.[`${r.albumName}::${r.artistName}`]?.url).toMatch(/^https:/);
     expect(snapshot.avatarUrl).toMatch(/^https:\/\/p1\.music\.126\.net\/av\.jpg/);

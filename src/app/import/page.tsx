@@ -51,6 +51,7 @@ export default function ImportPage() {
   const {
     sources,
     records,
+    aggregates,
     isDemo,
     storageBackend,
     appleMusicSnapshot,
@@ -96,8 +97,9 @@ export default function ImportPage() {
   const countByService = useMemo(() => {
     const map: Record<ServiceId, number> = { spotify: 0, apple_music: 0, netease: 0, custom: 0 };
     for (const r of records) map[r.source] = (map[r.source] ?? 0) + 1;
+    for (const a of aggregates) map[a.source] = (map[a.source] ?? 0) + a.plays;
     return map;
-  }, [records]);
+  }, [aggregates, records]);
 
   const handleFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);

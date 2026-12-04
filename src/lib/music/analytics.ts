@@ -5,12 +5,14 @@ import type {
   MonthlyBucket,
   MusicReport,
   MusicSource,
+  PlayAggregate,
   PlayRecord,
   RankedEntity,
   ReportFilter,
   SourceBreakdownItem,
   WeekdayBucket,
 } from './types';
+import { normalizeAlbumKey, normalizeArtistKey, normalizeTrackKey } from './trackKey';
 
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -36,30 +38,47 @@ function formatMonthLabel(monthKey: string): string {
 
 export function filterRecords(records: PlayRecord[], filter?: ReportFilter, now = Date.now()): PlayRecord[] {
   if (!filter) return records;
-
-  if (filter.range === '2026') {
-    const start2026 = new Date(2026, 0, 1, 0, 0, 0, 0).getTime();
-    const end2026 = new Date(2026, 11, 31, 23, 59, 59, 999).getTime();
-    return records.filter((r) => {
-      if (filter.source !== 'all' && r.source !== filter.source) return false;
-      return r.playedAt >= start2026 && r.playedAt <= end2026;
-    });
-  }
-
-  const rangeMs: Record<Exclude<ReportFilter['range'], '2026'>, number> = {
-    all: Infinity,
-    '1y': 365 * 86_400_000,
-    '90d': 90 * 86_400_000,
-    '30d': 30 * 86_400_000,
-  };
-  const cutoff = rangeMs[filter.range] === Infinity ? -Infinity : now - rangeMs[filter.range];
-
+  const bounds = rangeBounds(filter.range, now);
   return records.filter((r) => {
     if (filter.source !== 'all' && r.source !== filter.source) return false;
-    if (r.playedAt < cutoff) return false;
-    return true;
+    if (!bounds) return true;
+    return r.playedAt >= bounds.start && r.playedAt <= bounds.end;
   });
 }
+
+function rangeBounds(range: ReportFilter['range'], now: number): { start: number; end: number } | null {
+  if (range === 'all') return null;
+  if (range === '2026') {
+    return {
+      start: new Date(2026, 0, 1, 0, 0, 0, 0).getTime(),
+      end: new Date(2026, 11, 31, 23, 59, 59, 999).getTime(),
+    };
+  }
+  const days = range === '1y' ? 365 : range === '90d' ? 90 : 30;
+  return { start: now - days * 86_400_000, end: Infinity };
+}
+
+/**
+ * Aggregates only count toward a time range when their whole window lies inside
+ * it. A window with an unknown start (`from: null`) only counts toward "all".
+ */
+export function filterAggregates(
+  aggregates: PlayAggregate[],
+  filter?: ReportFilter,
+  now = Date.now()
+): PlayAggregate[] {
+  if (!filter) return aggregates;
+  const bounds = rangeBounds(filter.range, now);
+  return aggregates.filter((a) => {
+    if (filter.source !== 'all' && a.source !== filter.source) return false;
+    if (!bounds) return true;
+    if (a.from === null) return false;
+    return a.from >= bounds.start && a.to <= bounds.end;
+  });
+}
+
+/** Minimum exact plays before hour-of-day / persona / streak metrics mean anything. */
+export const MIN_EXACT_PLAYS_FOR_TIME_OF_DAY = 20;
 
 function computeLongestStreak(dayKeys: Set<string>): number {
   if (dayKeys.size === 0) return 0;
@@ -168,15 +187,41 @@ function finalizeRanked(map: Map<string, EntityAccumulator>, totalMs: number): R
     .sort((a, b) => b.totalMs - a.totalMs || b.playCount - a.playCount);
 }
 
+/** Split a bounded window's plays/ms across the calendar months it overlaps. */
+function spreadAcrossMonths(
+  from: number,
+  to: number,
+  visit: (monthKey: string, fraction: number) => void
+): void {
+  const duration = to - from;
+  if (duration <= 0) {
+    visit(toMonthKey(to), 1);
+    return;
+  }
+  let cursor = from;
+  while (cursor < to) {
+    const d = new Date(cursor);
+    const nextMonth = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+    const segmentEnd = Math.min(to, nextMonth);
+    // Window start is exclusive, so attribute each segment to the month its end falls in.
+    visit(toMonthKey(segmentEnd - 1), (segmentEnd - cursor) / duration);
+    cursor = segmentEnd;
+  }
+}
+
 /**
- * Pure analytics engine turning raw PlayRecord[] into a full MusicReport.
+ * Pure analytics engine turning exact PlayRecords plus windowed PlayAggregates
+ * into a full MusicReport. Time-of-day, weekday, per-day and streak metrics use
+ * exact records only; totals, rankings and the monthly trend use both.
  */
 export function buildMusicReport(
   allRecords: PlayRecord[],
   filter?: ReportFilter,
-  now = Date.now()
+  now = Date.now(),
+  allAggregates: PlayAggregate[] = []
 ): MusicReport {
   const records = filterRecords(allRecords, filter, now);
+  const aggregates = filterAggregates(allAggregates, filter, now);
 
   const hourlyDistribution: HourlyBucket[] = Array.from({ length: 24 }, (_, hour) => ({
     hour,
@@ -200,6 +245,7 @@ export function buildMusicReport(
   const sourceMap = new Map<MusicSource, { playCount: number; totalMs: number }>();
 
   let totalMs = 0;
+  let exactMs = 0;
   let skippedCount = 0;
   let lateNightPlays = 0;
   let minTs = Infinity;
@@ -207,36 +253,72 @@ export function buildMusicReport(
 
   const upsert = (
     map: Map<string, EntityAccumulator>,
-    key: string,
+    matchKey: string,
     name: string,
     subtitle: string,
-    r: PlayRecord
+    displayKey: string,
+    plays: number,
+    ms: number,
+    skipped: number,
+    first: number,
+    last: number,
+    source: MusicSource
   ) => {
-    const existing = map.get(key);
+    const existing = map.get(matchKey);
     if (existing) {
-      existing.playCount++;
-      existing.totalMs += r.msPlayed;
-      if (r.skipped) existing.skippedCount++;
-      if (r.playedAt < existing.firstPlayedAt) existing.firstPlayedAt = r.playedAt;
-      if (r.playedAt > existing.lastPlayedAt) existing.lastPlayedAt = r.playedAt;
-      existing.sources.add(r.source);
+      existing.playCount += plays;
+      existing.totalMs += ms;
+      existing.skippedCount += skipped;
+      if (first < existing.firstPlayedAt) existing.firstPlayedAt = first;
+      if (last > existing.lastPlayedAt) existing.lastPlayedAt = last;
+      existing.sources.add(source);
     } else {
-      map.set(key, {
-        key,
+      map.set(matchKey, {
+        key: displayKey,
         name,
         subtitle,
-        playCount: 1,
-        totalMs: r.msPlayed,
-        skippedCount: r.skipped ? 1 : 0,
-        firstPlayedAt: r.playedAt,
-        lastPlayedAt: r.playedAt,
-        sources: new Set([r.source]),
+        playCount: plays,
+        totalMs: ms,
+        skippedCount: skipped,
+        firstPlayedAt: first,
+        lastPlayedAt: last,
+        sources: new Set([source]),
       });
     }
   };
 
+  const addEntities = (
+    trackName: string,
+    artistName: string,
+    albumName: string,
+    plays: number,
+    ms: number,
+    skipped: number,
+    first: number,
+    last: number,
+    source: MusicSource
+  ) => {
+    upsert(trackMap, normalizeTrackKey(trackName, artistName), trackName, artistName, `${trackName}::${artistName}`, plays, ms, skipped, first, last, source);
+    upsert(artistMap, normalizeArtistKey(artistName), artistName, '艺人', artistName, plays, ms, skipped, first, last, source);
+    upsert(albumMap, normalizeAlbumKey(albumName, artistName), albumName, artistName, `${albumName}::${artistName}`, plays, ms, skipped, first, last, source);
+
+    const srcEntry = sourceMap.get(source) ?? { playCount: 0, totalMs: 0 };
+    srcEntry.playCount += plays;
+    srcEntry.totalMs += ms;
+    sourceMap.set(source, srcEntry);
+  };
+
+  const addToMonth = (monthKey: string, plays: number, ms: number, artistName: string) => {
+    const monthEntry = monthMap.get(monthKey) ?? { playCount: 0, totalMs: 0, artists: new Set<string>() };
+    monthEntry.playCount += plays;
+    monthEntry.totalMs += ms;
+    monthEntry.artists.add(normalizeArtistKey(artistName));
+    monthMap.set(monthKey, monthEntry);
+  };
+
   for (const r of records) {
     totalMs += r.msPlayed;
+    exactMs += r.msPlayed;
     if (r.skipped) skippedCount++;
     if (r.playedAt < minTs) minTs = r.playedAt;
     if (r.playedAt > maxTs) maxTs = r.playedAt;
@@ -260,21 +342,22 @@ export function buildMusicReport(
     dayEntry.plays += 1;
     dayMap.set(dayKey, dayEntry);
 
-    const monthKey = toMonthKey(r.playedAt);
-    const monthEntry = monthMap.get(monthKey) ?? { playCount: 0, totalMs: 0, artists: new Set<string>() };
-    monthEntry.playCount++;
-    monthEntry.totalMs += r.msPlayed;
-    monthEntry.artists.add(r.artistName);
-    monthMap.set(monthKey, monthEntry);
+    addToMonth(toMonthKey(r.playedAt), 1, r.msPlayed, r.artistName);
+    addEntities(r.trackName, r.artistName, r.albumName, 1, r.msPlayed, r.skipped ? 1 : 0, r.playedAt, r.playedAt, r.source);
+  }
 
-    const srcEntry = sourceMap.get(r.source) ?? { playCount: 0, totalMs: 0 };
-    srcEntry.playCount++;
-    srcEntry.totalMs += r.msPlayed;
-    sourceMap.set(r.source, srcEntry);
-
-    upsert(trackMap, `${r.trackName}::${r.artistName}`, r.trackName, r.artistName, r);
-    upsert(artistMap, r.artistName, r.artistName, '艺人', r);
-    upsert(albumMap, `${r.albumName}::${r.artistName}`, r.albumName, r.artistName, r);
+  let approxPlays = 0;
+  for (const a of aggregates) {
+    approxPlays += a.plays;
+    totalMs += a.msPlayed;
+    if (a.from !== null && a.from < minTs) minTs = a.from;
+    if (a.to > maxTs) maxTs = a.to;
+    if (a.from !== null) {
+      spreadAcrossMonths(a.from, a.to, (monthKey, fraction) =>
+        addToMonth(monthKey, a.plays * fraction, a.msPlayed * fraction, a.artistName)
+      );
+    }
+    addEntities(a.trackName, a.artistName, a.albumName, a.plays, a.msPlayed, 0, a.from ?? a.to, a.to, a.source);
   }
 
   for (const h of hourlyDistribution) h.totalMinutes = Math.round(h.totalMinutes);
@@ -289,7 +372,7 @@ export function buildMusicReport(
     .map(([monthKey, val]) => ({
       monthKey,
       label: formatMonthLabel(monthKey),
-      playCount: val.playCount,
+      playCount: Math.round(val.playCount),
       totalMinutes: Math.round(val.totalMs / 60_000),
       uniqueArtists: val.artists.size,
     }));
@@ -304,14 +387,16 @@ export function buildMusicReport(
     }))
     .sort((a, b) => b.totalMinutes - a.totalMinutes);
 
-  const totalPlays = records.length;
+  const exactPlays = records.length;
+  const totalPlays = exactPlays + approxPlays;
   const totalMinutes = Math.round(totalMs / 60_000);
   const totalHours = Number((totalMs / 3_600_000).toFixed(1));
   const activeDays = dayMap.size;
   const longestStreakDays = computeLongestStreak(new Set(dayMap.keys()));
-  const avgDailyMinutes = activeDays > 0 ? Math.round(totalMinutes / activeDays) : 0;
-  const skipRatePercent = totalPlays > 0 ? Math.round((skippedCount / totalPlays) * 100) : 0;
-  const lateNightRatioPercent = totalPlays > 0 ? Math.round((lateNightPlays / totalPlays) * 100) : 0;
+  // Per-day averages only make sense over days we actually observed.
+  const avgDailyMinutes = activeDays > 0 ? Math.round(exactMs / 60_000 / activeDays) : 0;
+  const skipRatePercent = exactPlays > 0 ? Math.round((skippedCount / exactPlays) * 100) : 0;
+  const lateNightRatioPercent = exactPlays > 0 ? Math.round((lateNightPlays / exactPlays) * 100) : 0;
   const discoveryRatePercent = totalPlays > 0 ? Math.round((trackMap.size / totalPlays) * 100) : 0;
 
   let peakHour = 21;
@@ -349,7 +434,7 @@ export function buildMusicReport(
     skipRatePercent,
     lateNightRatioPercent,
     discoveryRatePercent,
-    dateSpan: records.length > 0 ? { start: minTs, end: maxTs } : null,
+    dateSpan: totalPlays > 0 && Number.isFinite(minTs) ? { start: minTs, end: maxTs } : null,
     topTracks,
     topArtists,
     topAlbums,
@@ -357,6 +442,12 @@ export function buildMusicReport(
     weekdayDistribution,
     monthlyTrend,
     sourceBreakdown,
+    fidelity: {
+      exactPlays,
+      approxPlays,
+      exactSharePercent: totalPlays > 0 ? Math.round((exactPlays / totalPlays) * 100) : 100,
+      hasTimeOfDay: exactPlays >= MIN_EXACT_PLAYS_FOR_TIME_OF_DAY,
+    },
     persona: classifyPersona(hourlyDistribution, lateNightRatioPercent),
     highlights: {
       peakHour,
@@ -381,18 +472,29 @@ export interface EntityDetail {
   sources: { source: MusicSource; label: string; plays: number; minutes: number }[];
 }
 
+function entityMatcher(kind: 'artist' | 'track' | 'album', entity: RankedEntity) {
+  const target =
+    kind === 'artist'
+      ? normalizeArtistKey(entity.name)
+      : kind === 'track'
+        ? normalizeTrackKey(entity.name, entity.subtitle)
+        : normalizeAlbumKey(entity.name, entity.subtitle);
+  return (item: { trackName: string; artistName: string; albumName: string }) => {
+    if (kind === 'artist') return normalizeArtistKey(item.artistName) === target;
+    if (kind === 'track') return normalizeTrackKey(item.trackName, item.artistName) === target;
+    return normalizeAlbumKey(item.albumName, item.artistName) === target;
+  };
+}
+
+/** Pass already-filtered records/aggregates so the detail matches the ranked list. */
 export function getEntityDetail(
   records: PlayRecord[],
   kind: 'artist' | 'track' | 'album',
-  entity: RankedEntity
+  entity: RankedEntity,
+  aggregates: PlayAggregate[] = []
 ): EntityDetail {
-  const matching = records.filter((r) => {
-    if (kind === 'artist') return r.artistName === entity.name;
-    if (kind === 'track') return `${r.trackName}::${r.artistName}` === entity.key;
-    return `${r.albumName}::${r.artistName}` === entity.key;
-  });
-
-  const subReport = buildMusicReport(matching);
+  const matches = entityMatcher(kind, entity);
+  const subReport = buildMusicReport(records.filter(matches), undefined, Date.now(), aggregates.filter(matches));
   return {
     entity,
     kind,

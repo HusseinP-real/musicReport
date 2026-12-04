@@ -2,7 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppleMusicLiveSnapshot } from '@/lib/apple-music/types';
-import { buildMusicReport, filterRecords } from '@/lib/music/analytics';
+import { deriveAppleRecentAggregates } from '@/lib/apple-music/transform';
+import { buildMusicReport, filterAggregates, filterRecords } from '@/lib/music/analytics';
 import {
   collectArtworkLookups,
   emptyArtworkIndex,
@@ -20,14 +21,27 @@ import type {
   ImportedSourceMeta,
   MusicReport,
   MusicSource,
+  PlayAggregate,
   PlayRecord,
   ReportFilter,
   TimeRangeFilter,
 } from '@/lib/music/types';
 import { syncNeteaseLive } from '@/lib/netease/client';
+import {
+  appendNeteaseSnapshot,
+  deriveNeteaseAggregates,
+  sumAggregatePlays,
+  type NeteaseCountSnapshot,
+} from '@/lib/netease/history';
+import { stripLegacyNeteaseRecords } from '@/lib/netease/transform';
 import type { NeteaseLiveSnapshot } from '@/lib/netease/types';
 import type { SpotifyLiveSnapshot } from '@/lib/spotify/types';
-import { parseBackupBundle, serializeBackupBundle } from '@/lib/storage/backup';
+import {
+  CURRENT_SCHEMA_VERSION,
+  migratePersistedState,
+  parseBackupBundle,
+  serializeBackupBundle,
+} from '@/lib/storage/backup';
 import {
   clearBrowserState,
   loadBrowserState,
@@ -45,6 +59,10 @@ interface MusicReportContextValue {
   filter: ReportFilter;
   /** Records after applying the active time-range + source filter (same set the report uses). */
   filteredRecords: PlayRecord[];
+  /** Untimed plays (NetEase deltas, Apple Music recents) known only within a time window. */
+  aggregates: PlayAggregate[];
+  /** Aggregates after the active filter (same set the report uses). */
+  filteredAggregates: PlayAggregate[];
   /** Sources that actually have records in the current dataset. */
   availableSources: MusicSource[];
   report: MusicReport;
@@ -73,7 +91,7 @@ interface MusicReportContextValue {
   saveNeteaseSnapshot: (snapshot: NeteaseLiveSnapshot) => void;
   applyNeteaseSync: (
     snapshot: NeteaseLiveSnapshot,
-    incomingRecords: PlayRecord[],
+    counts: NeteaseCountSnapshot,
     artwork?: ArtworkPatch
   ) => { addedCount: number };
   /** Cover / artist-photo URLs (never set for the demo). */
@@ -113,57 +131,74 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
   const [spotifySnapshot, setSpotifySnapshot] = useState<SpotifyLiveSnapshot | null>(null);
   const [neteaseSnapshot, setNeteaseSnapshot] = useState<NeteaseLiveSnapshot | null>(null);
   const [artwork, setArtwork] = useState<ArtworkIndex>(emptyArtworkIndex);
+  const [neteaseHistory, setNeteaseHistory] = useState<NeteaseCountSnapshot[]>([]);
+  /** Untimed Apple Music plays (NetEase aggregates are derived from history instead). */
+  const [appleAggregates, setAppleAggregates] = useState<PlayAggregate[]>([]);
   const [filter, setFilter] = useState<ReportFilter>({ range: 'all', source: 'all' });
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     loadBrowserState()
-      .then(async ({ state, backend }) => {
+      .then(async ({ state: stored, backend }) => {
         if (cancelled) return;
         setStorageBackend(backend);
-        if (!state) return;
+        if (!stored) return;
+        const { state, needsNeteaseResync } = migratePersistedState(stored);
 
         const realSpotify = state.spotifySnapshot?.isPreview ? null : state.spotifySnapshot;
         const realNetease = state.neteaseSnapshot?.isPreview ? null : state.neteaseSnapshot;
+        const history = state.neteaseHistory ?? [];
+        const storedAggregates = state.aggregates ?? [];
 
         if (state.appleMusicSnapshot) setAppleMusicSnapshot(state.appleMusicSnapshot);
         if (realSpotify) setSpotifySnapshot(realSpotify);
         if (realNetease) setNeteaseSnapshot(realNetease);
         if (state.artwork) setArtwork(sanitizeArtworkIndex(state.artwork));
+        setNeteaseHistory(history);
+        setAppleAggregates(storedAggregates);
 
-        if (!state.isDemo && state.records.length > 0) {
+        const hasData = state.records.length > 0 || history.length > 0 || storedAggregates.length > 0;
+        if (!state.isDemo && hasData) {
           setIsDemo(false);
           setRecords(state.records);
           setSources(state.sources);
-          return;
         }
 
-        // Auto-recover if a user had an earlier real NetEase login without persisted PlayRecords
-        if (realNetease) {
+        // Older saves held NetEase plays with invented timestamps (now dropped), or a
+        // NetEase login without any data: re-sync once to build a real count baseline.
+        if (realNetease && (needsNeteaseResync || history.length === 0)) {
           try {
             const recovered = await syncNeteaseLive({
               rankType: 'all',
               loginMethod: realNetease.loginMethod,
               uid: realNetease.uid,
             });
-            if (cancelled || recovered.records.length === 0) return;
+            if (cancelled) return;
+            const nextHistory = appendNeteaseSnapshot([], recovered.counts);
+            const plays = sumAggregatePlays(deriveNeteaseAggregates(nextHistory));
+            if (plays === 0) return;
 
             const liveMeta: ImportedSourceMeta = {
               id: 'live_netease',
               fileName: '网易云音乐实时同步',
               source: 'netease',
               detectedFormatLabel: 'NetEase Top 100 Live Sync',
-              recordCount: recovered.records.length,
+              recordCount: plays,
               skippedRows: 0,
               importedAt: recovered.snapshot.syncedAt,
             };
             setNeteaseSnapshot(recovered.snapshot);
+            setNeteaseHistory(nextHistory);
             setArtwork((prev) => mergeArtworkIndex(prev, recovered.artwork));
-            setIsDemo(false);
-            setRecords(recovered.records);
-            setSources([liveMeta]);
-            setFilter({ range: 'all', source: 'all' });
+            if (hasData && !state.isDemo) {
+              setSources((prev) => [liveMeta, ...prev.filter((x) => x.id !== 'live_netease')]);
+            } else {
+              setIsDemo(false);
+              setRecords([]);
+              setSources([liveMeta]);
+              setFilter({ range: 'all', source: 'all' });
+            }
           } catch {
             // Keep existing state if silent recovery fails
           }
@@ -181,6 +216,7 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     if (!hydrated) return;
     const hasAnyState =
       !isDemo ||
+      neteaseHistory.length > 0 ||
       Boolean(appleMusicSnapshot) ||
       Boolean(spotifySnapshot) ||
       Boolean(neteaseSnapshot);
@@ -198,8 +234,22 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       spotifySnapshot,
       neteaseSnapshot,
       artwork,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      neteaseHistory,
+      aggregates: appleAggregates,
     });
-  }, [isDemo, records, sources, appleMusicSnapshot, spotifySnapshot, neteaseSnapshot, artwork, hydrated]);
+  }, [
+    isDemo,
+    records,
+    sources,
+    appleMusicSnapshot,
+    spotifySnapshot,
+    neteaseSnapshot,
+    artwork,
+    neteaseHistory,
+    appleAggregates,
+    hydrated,
+  ]);
 
   const setTimeRange = useCallback((range: TimeRangeFilter) => {
     setFilter((prev) => ({ ...prev, range }));
@@ -237,6 +287,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
         setIsDemo(false);
         setRecords(tagged.sort((a, b) => b.playedAt - a.playedAt));
         setSources([nextMeta]);
+        setNeteaseHistory([]);
+        setAppleAggregates([]);
         setFilter({ range: 'all', source: 'all' });
       } else {
         setIsDemo(false);
@@ -251,9 +303,10 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     (
       datasetId: string,
       merged: PlayRecord[],
-      meta: Omit<ImportedSourceMeta, 'id' | 'recordCount' | 'skippedRows'>
+      meta: Omit<ImportedSourceMeta, 'id' | 'recordCount' | 'skippedRows'>,
+      playCountOverride?: number
     ) => {
-      const liveCount = merged.filter((r) => r.datasetId === datasetId).length;
+      const liveCount = playCountOverride ?? merged.filter((r) => r.datasetId === datasetId).length;
       const liveMeta: ImportedSourceMeta = {
         ...meta,
         id: datasetId,
@@ -277,15 +330,23 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
   const removeSource = useCallback(
     (sourceId: string) => {
       if (isDemo) return;
-      if (sourceId === 'live_apple_music') setAppleMusicSnapshot(null);
+      if (sourceId === 'live_apple_music') {
+        setAppleMusicSnapshot(null);
+        setAppleAggregates([]);
+      }
       if (sourceId === 'live_spotify') setSpotifySnapshot(null);
-      if (sourceId === 'live_netease') setNeteaseSnapshot(null);
+      if (sourceId === 'live_netease') {
+        setNeteaseSnapshot(null);
+        setNeteaseHistory([]);
+      }
 
       const nextSources = sources.filter((s) => s.id !== sourceId);
       if (nextSources.length === 0) {
         setIsDemo(true);
         setRecords(DEMO_RECORDS);
         setSources(DEMO_SOURCES);
+        setNeteaseHistory([]);
+        setAppleAggregates([]);
         setFilter({ range: 'all', source: 'all' });
         return;
       }
@@ -297,12 +358,15 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
   const applyAppleMusicSync = useCallback(
     (snapshot: AppleMusicLiveSnapshot, incomingRecords: PlayRecord[]) => {
+      const newAggregates = deriveAppleRecentAggregates(appleMusicSnapshot, snapshot);
       setAppleMusicSnapshot(snapshot);
-      const { merged, addedCount } = mergeLiveSyncIntoDataset(
+      setAppleAggregates((prev) => [...(isDemo ? [] : prev), ...newAggregates]);
+      const { merged, addedCount: addedRecords } = mergeLiveSyncIntoDataset(
         { isDemo, records },
         'apple_music',
         incomingRecords
       );
+      const addedCount = addedRecords + newAggregates.length;
 
       commitLiveSourceRecords('live_apple_music', merged, {
         fileName: 'Apple Music 实时同步',
@@ -313,7 +377,7 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
       return { addedCount };
     },
-    [commitLiveSourceRecords, isDemo, records]
+    [appleMusicSnapshot, commitLiveSourceRecords, isDemo, records]
   );
 
   const disconnectAppleMusic = useCallback(() => {
@@ -353,21 +417,27 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const applyNeteaseSync = useCallback(
-    (snapshot: NeteaseLiveSnapshot, incomingRecords: PlayRecord[], patch?: ArtworkPatch) => {
+    (snapshot: NeteaseLiveSnapshot, counts: NeteaseCountSnapshot, patch?: ArtworkPatch) => {
       setNeteaseSnapshot(snapshot);
       setArtwork((prev) => mergeArtworkIndex(prev, patch));
-      const { merged, addedCount } = mergeLiveSyncIntoDataset({ isDemo, records }, 'netease', incomingRecords);
 
-      commitLiveSourceRecords('live_netease', merged, {
+      const baseHistory = isDemo ? [] : neteaseHistory;
+      const nextHistory = appendNeteaseSnapshot(baseHistory, counts);
+      const before = sumAggregatePlays(deriveNeteaseAggregates(baseHistory));
+      const after = sumAggregatePlays(deriveNeteaseAggregates(nextHistory));
+      setNeteaseHistory(nextHistory);
+
+      commitLiveSourceRecords('live_netease', stripLegacyNeteaseRecords(isDemo ? [] : records), {
         fileName: '网易云音乐实时同步',
         source: 'netease',
         detectedFormatLabel: 'NetEase Top 100 Live Sync',
         importedAt: snapshot.syncedAt,
-      });
+      }, after);
+      if (isDemo) setAppleAggregates([]);
 
-      return { addedCount };
+      return { addedCount: Math.max(0, after - before) };
     },
-    [commitLiveSourceRecords, isDemo, records]
+    [commitLiveSourceRecords, isDemo, neteaseHistory, records]
   );
 
   const disconnectNetease = useCallback(() => {
@@ -381,6 +451,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     setSpotifySnapshot(null);
     setNeteaseSnapshot(null);
     setArtwork(emptyArtworkIndex());
+    setNeteaseHistory([]);
+    setAppleAggregates([]);
     setRecords(DEMO_RECORDS);
     setSources(DEMO_SOURCES);
     setFilter({ range: 'all', source: 'all' });
@@ -396,12 +468,14 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       spotifySnapshot,
       neteaseSnapshot,
       artwork,
+      neteaseHistory: isDemo ? [] : neteaseHistory,
+      aggregates: isDemo ? [] : appleAggregates,
     });
-  }, [appleMusicSnapshot, artwork, isDemo, neteaseSnapshot, records, sources, spotifySnapshot]);
+  }, [appleAggregates, appleMusicSnapshot, artwork, isDemo, neteaseHistory, neteaseSnapshot, records, sources, spotifySnapshot]);
 
   const importBackupJson = useCallback((rawJson: string) => {
-    const restored = parseBackupBundle(rawJson);
-    const hasRecords = restored.records.length > 0 && !restored.isDemo;
+    const { state: restored } = migratePersistedState(parseBackupBundle(rawJson));
+    const hasRecords = !restored.isDemo;
 
     setIsDemo(!hasRecords);
     setRecords(hasRecords ? restored.records : DEMO_RECORDS);
@@ -425,6 +499,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     setAppleMusicSnapshot(restored.appleMusicSnapshot);
     setSpotifySnapshot(restored.spotifySnapshot);
     setNeteaseSnapshot(restored.neteaseSnapshot);
+    setNeteaseHistory(hasRecords ? (restored.neteaseHistory ?? []) : []);
+    setAppleAggregates(hasRecords ? (restored.aggregates ?? []) : []);
     setArtwork(restored.artwork ?? emptyArtworkIndex());
     setFilter({ range: 'all', source: 'all' });
 
@@ -471,16 +547,24 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     [artwork, isDemo, trackAlbumKeys]
   );
 
+  const neteaseAggregates = useMemo(() => deriveNeteaseAggregates(neteaseHistory), [neteaseHistory]);
+  const aggregates = useMemo(
+    () => (isDemo ? [] : [...neteaseAggregates, ...appleAggregates]),
+    [appleAggregates, isDemo, neteaseAggregates]
+  );
+
   const reportReferenceNow = useMemo(() => {
-    if (records.length === 0) return Date.now();
-    return Math.max(Date.now(), ...records.slice(0, 50).map((r) => r.playedAt));
-  }, [records]);
+    let latest = Date.now();
+    for (const r of records.slice(0, 50)) latest = Math.max(latest, r.playedAt);
+    for (const a of aggregates) latest = Math.max(latest, a.to);
+    return latest;
+  }, [aggregates, records]);
 
   const reportNow = isDemo ? DEMO_REFERENCE_NOW : reportReferenceNow;
 
   const report = useMemo(
-    () => buildMusicReport(records, filter, reportNow),
-    [records, filter, reportNow]
+    () => buildMusicReport(records, filter, reportNow, aggregates),
+    [records, filter, reportNow, aggregates]
   );
 
   const filteredRecords = useMemo(
@@ -488,11 +572,17 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     [records, filter, reportNow]
   );
 
+  const filteredAggregates = useMemo(
+    () => filterAggregates(aggregates, filter, reportNow),
+    [aggregates, filter, reportNow]
+  );
+
   const availableSources = useMemo(() => {
     const present = new Set<MusicSource>();
     for (const r of records) present.add(r.source);
+    for (const a of aggregates) present.add(a.source);
     return Array.from(present);
-  }, [records]);
+  }, [aggregates, records]);
 
   // If the selected source no longer has any records (e.g. it was disconnected or
   // replaced), fall back to "all" so the report never silently shows an empty view.
@@ -550,6 +640,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       storageBackend,
       filter,
       filteredRecords,
+      aggregates,
+      filteredAggregates,
       availableSources,
       report,
       appleMusicSnapshot,
@@ -582,6 +674,8 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       storageBackend,
       filter,
       filteredRecords,
+      aggregates,
+      filteredAggregates,
       availableSources,
       report,
       appleMusicSnapshot,

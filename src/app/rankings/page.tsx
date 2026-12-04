@@ -33,7 +33,7 @@ type RankingTab = 'tracks' | 'artists' | 'albums';
 type SortBy = 'duration' | 'plays';
 
 export default function RankingsPage() {
-  const { report, filteredRecords, artworkFor } = useMusicReport();
+  const { report, filteredRecords, filteredAggregates, artworkFor } = useMusicReport();
   const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
   const { locale, t } = useI18n();
 
@@ -132,8 +132,8 @@ export default function RankingsPage() {
     if (!selectedEntity) return null;
     const kind = tab === 'artists' ? 'artist' : tab === 'tracks' ? 'track' : 'album';
     // Use the same filtered set as the ranked list so list and detail numbers agree.
-    return getEntityDetail(filteredRecords, kind, selectedEntity);
-  }, [selectedEntity, tab, filteredRecords]);
+    return getEntityDetail(filteredRecords, kind, selectedEntity, filteredAggregates);
+  }, [selectedEntity, tab, filteredRecords, filteredAggregates]);
 
   const topMaxVal = useMemo(() => {
     if (rawList.length === 0) return 1;
