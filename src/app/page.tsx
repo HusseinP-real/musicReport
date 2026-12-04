@@ -19,7 +19,8 @@ import {
 import { useI18n } from '@/components/providers/I18nProvider';
 import { useMusicReport } from '@/components/providers/MusicReportProvider';
 import { useYoinTheme } from '@/components/providers/YoinThemeProvider';
-import { ExpressiveChipRow, type ChipOption } from '@/components/yoin/ExpressiveChipRow';
+import { EntityArtwork } from '@/components/report/EntityArtwork';
+import { ReportFilterChips } from '@/components/report/ReportFilterChips';
 import { MaterialShape, ShapeBadge } from '@/components/yoin/MaterialShape';
 import { YoinMotion } from '@/design/motion';
 import { cardPaletteForKey, getServiceTone } from '@/design/palette';
@@ -27,7 +28,6 @@ import { pickShapeForKey } from '@/design/shapes';
 import { formatMonthLabel, getPersonaCopy, getServiceLabel } from '@/lib/i18n/dictionaries';
 import { triggerHaptic } from '@/lib/haptics';
 import { DEMO_REPLAY_SUMMARY } from '@/lib/music/demoData';
-import type { MusicSource, TimeRangeFilter } from '@/lib/music/types';
 
 interface LiveShelfItem {
   id: string;
@@ -114,12 +114,11 @@ export default function OverviewPage() {
   const {
     report,
     filter,
-    setTimeRange,
-    setSourceFilter,
     isDemo,
     appleMusicSnapshot,
     spotifySnapshot,
     neteaseSnapshot,
+    artworkFor,
   } = useMusicReport();
   const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
   const { locale, t } = useI18n();
@@ -127,29 +126,6 @@ export default function OverviewPage() {
   const [trendMetric, setTrendMetric] = useState<'minutes' | 'plays'>('minutes');
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
-
-  const rangeOptions = useMemo<ChipOption<TimeRangeFilter>[]>(
-    () => [
-      { value: 'all', label: t.overview.ranges.all },
-      { value: '2026', label: t.overview.ranges['2026'] },
-      { value: '1y', label: t.overview.ranges['1y'] },
-      { value: '90d', label: t.overview.ranges['90d'] },
-      { value: '30d', label: t.overview.ranges['30d'] },
-    ],
-    [t]
-  );
-
-  const sourceOptions = useMemo<ChipOption<'all' | MusicSource>[]>(() => {
-    const spTone = getServiceTone('spotify', activeSeed.h, dark);
-    const amTone = getServiceTone('apple_music', activeSeed.h, dark);
-    const neTone = getServiceTone('netease', activeSeed.h, dark);
-    return [
-      { value: 'all', label: t.overview.allSourcesLabel },
-      { value: 'spotify', label: getServiceLabel('spotify', locale), accentColor: spTone.accent },
-      { value: 'apple_music', label: getServiceLabel('apple_music', locale), accentColor: amTone.accent },
-      { value: 'netease', label: getServiceLabel('netease', locale), accentColor: neTone.accent },
-    ];
-  }, [activeSeed.h, dark, locale, t.overview.allSourcesLabel]);
 
   const topArtist = report.topArtists[0] ?? null;
   const topArtistPalette = useMemo(
@@ -233,22 +209,7 @@ export default function OverviewPage() {
       </section>
 
       {/* Filters */}
-      <section className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <ExpressiveChipRow
-          ariaLabel={t.overview.rangeAria}
-          options={rangeOptions}
-          value={filter.range}
-          onChange={setTimeRange}
-          className="-mx-4 px-4 sm:mx-0 sm:px-0"
-        />
-        <ExpressiveChipRow
-          ariaLabel={t.overview.sourceAria}
-          options={sourceOptions}
-          value={filter.source}
-          onChange={setSourceFilter}
-          className="-mx-4 px-4 sm:mx-0 sm:px-0"
-        />
-      </section>
+      <ReportFilterChips />
 
       {/* Yoin Activities Bento Grid */}
       <section className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -337,15 +298,23 @@ export default function OverviewPage() {
               </h2>
             </div>
 
-            <MaterialShape
-              shape={topArtist ? pickShapeForKey(topArtist.name) : 'Bun'}
+            <EntityArtwork
+              url={topArtist ? artworkFor('artist', topArtist.key) : null}
+              kind="artist"
+              alt={topArtist?.name ?? ''}
               size={52}
-              fill={topArtistPalette.pal}
-            >
-              <span style={{ color: 'var(--surface)' }}>
-                <Artist size={22} />
-              </span>
-            </MaterialShape>
+              fallback={
+                <MaterialShape
+                  shape={topArtist ? pickShapeForKey(topArtist.name) : 'Bun'}
+                  size={52}
+                  fill={topArtistPalette.pal}
+                >
+                  <span style={{ color: 'var(--surface)' }}>
+                    <Artist size={22} />
+                  </span>
+                </MaterialShape>
+              }
+            />
           </div>
 
           <div className="mt-5 flex items-end justify-between gap-2">
@@ -730,11 +699,19 @@ export default function OverviewPage() {
                   <span className="groove-score w-6 text-center text-[15px] font-bold" style={{ color: pal.acc }}>
                     {idx + 1}
                   </span>
-                  <MaterialShape shape={pickShapeForKey(artist.name)} size={36} fill={pal.pal}>
-                    <span className="text-[12px] font-bold" style={{ color: 'var(--surface)' }}>
-                      {artist.name.slice(0, 1)}
-                    </span>
-                  </MaterialShape>
+                  <EntityArtwork
+                    url={artworkFor('artist', artist.key)}
+                    kind="artist"
+                    alt={artist.name}
+                    size={36}
+                    fallback={
+                      <MaterialShape shape={pickShapeForKey(artist.name)} size={36} fill={pal.pal}>
+                        <span className="text-[12px] font-bold" style={{ color: 'var(--surface)' }}>
+                          {artist.name.slice(0, 1)}
+                        </span>
+                      </MaterialShape>
+                    }
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-semibold">{artist.name}</div>
                     <div className="tabular-nums text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
@@ -783,6 +760,13 @@ export default function OverviewPage() {
                 >
                   {idx + 1}
                 </span>
+                <EntityArtwork
+                  url={artworkFor('track', track.key)}
+                  kind="track"
+                  alt={track.name}
+                  size={36}
+                  fallback={null}
+                />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-semibold">{track.name}</div>
                   <div className="truncate text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ArtworkPatch } from '@/lib/music/artwork';
 import type { PlayRecord } from '@/lib/music/types';
 import type { SpotifyLiveSnapshot, SpotifyTimeRange } from './types';
 
@@ -24,7 +25,7 @@ export async function fetchSpotifyStatus(): Promise<SpotifyStatusResponse> {
 export async function syncSpotifyLive(options: {
   timeRange: SpotifyTimeRange;
   accessToken?: string;
-}): Promise<{ snapshot: SpotifyLiveSnapshot; records: PlayRecord[] }> {
+}): Promise<{ snapshot: SpotifyLiveSnapshot; records: PlayRecord[]; artwork?: ArtworkPatch }> {
   const res = await fetch('/api/spotify/sync', {
     method: 'POST',
     headers: {
@@ -38,6 +39,7 @@ export async function syncSpotifyLive(options: {
   const data = (await res.json()) as {
     snapshot?: SpotifyLiveSnapshot;
     records?: PlayRecord[];
+    artwork?: ArtworkPatch;
     error?: string;
   };
 
@@ -48,6 +50,7 @@ export async function syncSpotifyLive(options: {
   return {
     snapshot: data.snapshot,
     records: data.records,
+    artwork: data.artwork,
   };
 }
 

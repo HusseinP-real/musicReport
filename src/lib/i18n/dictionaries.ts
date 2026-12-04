@@ -7,6 +7,8 @@ export interface Dictionary {
     brandGlyph: string;
     demoBadge: string;
     localBadge: string;
+    loadingLocal: string;
+    switchProfileHint: string;
     subtitles: {
       overview: string;
       rankings: string;
@@ -367,6 +369,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       brandGlyph: '余',
       demoBadge: '演示数据',
       localBadge: '本地数据',
+      loadingLocal: '正在读取本地数据…',
+      switchProfileHint: '点击切换账号头像',
       subtitles: {
         overview: '个人听歌报告与音乐记忆',
         rankings: '深度排行与分栏洞察',
@@ -760,6 +764,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       brandGlyph: 'Y',
       demoBadge: 'Demo Data',
       localBadge: 'Local Data',
+      loadingLocal: 'Loading your local data…',
+      switchProfileHint: 'tap to switch account',
       subtitles: {
         overview: 'Personal Listening Report & Memories',
         rankings: 'Deep Rankings & Split-Column Insights',

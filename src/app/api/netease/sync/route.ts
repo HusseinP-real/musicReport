@@ -50,7 +50,6 @@ export async function POST(request: Request) {
     loginMethod?: string;
     uid?: string;
     cookie?: string;
-    sessionToken?: string;
   } = {};
   try {
     body = (await request.json()) as typeof body;
@@ -63,11 +62,11 @@ export async function POST(request: Request) {
     body.loginMethod === 'qr' || body.loginMethod === 'phone' ? body.loginMethod : 'cookie';
 
   const cookieStore = await cookies();
-  const tokenSession = unsealSessionPayload<NeteaseSessionCookiePayload>(body.sessionToken);
-  const cookieSession = unsealSessionPayload<NeteaseSessionCookiePayload>(
+  // The sealed session only ever travels in the HttpOnly cookie; it is never
+  // exposed to (or accepted from) client-side JavaScript.
+  const prevSession = unsealSessionPayload<NeteaseSessionCookiePayload>(
     cookieStore.get(NETEASE_SESSION_COOKIE)?.value
   );
-  const prevSession = tokenSession ?? cookieSession;
 
   const inputMusicU = extractMusicU(body.cookie);
   const inputCsrf = extractCookieField(body.cookie, '__csrf');
@@ -304,7 +303,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { snapshot, records } = transformNeteasePayload(
+    const { snapshot, records, artwork } = transformNeteasePayload(
       { uid, detail, nickname, entries, weekEntries, isPlaylistFallback },
       { rankType: effectiveRankType, loginMethod }
     );
@@ -316,7 +315,7 @@ export async function POST(request: Request) {
     });
 
     const response = NextResponse.json(
-      { snapshot, records, sessionToken: sealedSession },
+      { snapshot, records, artwork },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
 

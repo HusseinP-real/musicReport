@@ -1,4 +1,5 @@
 import { seedFromString } from '@/design/palette';
+import { artworkKey, type ArtworkEntry, type ArtworkPatch } from '@/lib/music/artwork';
 import type { PlayRecord } from '@/lib/music/types';
 import type { SpotifyLiveSnapshot, SpotifyRotationItem, SpotifyTimeRange } from './types';
 
@@ -53,6 +54,15 @@ export interface SpotifyArtistRaw {
   id?: string;
   name?: string;
   genres?: string[];
+  images?: SpotifyImageRaw[];
+}
+
+/** Pick a ~300px image (Spotify lists images largest first). */
+export function pickSpotifyImage(images?: SpotifyImageRaw[]): string | null {
+  if (!Array.isArray(images) || images.length === 0) return null;
+  const sized = images.filter((img) => typeof img.url === 'string' && img.url);
+  const mid = sized.find((img) => (img.width ?? 0) >= 200 && (img.width ?? 0) <= 400);
+  return (mid ?? sized[0])?.url ?? null;
 }
 
 export interface SpotifyUserProfileRaw {
@@ -60,6 +70,7 @@ export interface SpotifyUserProfileRaw {
   display_name?: string;
   country?: string;
   product?: string;
+  images?: SpotifyImageRaw[];
 }
 
 export interface RawSpotifySyncPayload {
@@ -68,14 +79,28 @@ export interface RawSpotifySyncPayload {
   topTracks: SpotifyTrackRaw[];
   topArtists: SpotifyArtistRaw[];
   savedTracksTotal: number;
+  /** Full artist objects (with images) for artists in recentlyPlayed, if fetched. */
+  artistDetails?: SpotifyArtistRaw[];
 }
 
 export function transformSpotifyPayload(
   payload: RawSpotifySyncPayload,
   timeRange: SpotifyTimeRange,
   now = Date.now()
-): { snapshot: SpotifyLiveSnapshot; records: PlayRecord[] } {
+): { snapshot: SpotifyLiveSnapshot; records: PlayRecord[]; artwork: ArtworkPatch } {
   const records: PlayRecord[] = [];
+  const artwork: Required<ArtworkPatch> = { artists: {}, albums: {}, tracks: {} };
+  const entry = (url: string | null): ArtworkEntry | null =>
+    url ? { url, origin: 'spotify', checkedAt: now } : null;
+
+  const artistImageById = new Map<string, string>();
+  for (const artist of [...(payload.artistDetails ?? []), ...payload.topArtists]) {
+    const url = pickSpotifyImage(artist.images);
+    if (!url) continue;
+    if (artist.id) artistImageById.set(artist.id, url);
+    const name = artist.name?.trim();
+    if (name) artwork.artists[artworkKey('artist', name)] = entry(url)!;
+  }
   const fallbackRotation: SpotifyRotationItem[] = [];
   const seenFallbackIds = new Set<string>();
 
@@ -97,6 +122,18 @@ export function transformSpotifyPayload(
     const parsedTime = item.played_at ? Date.parse(item.played_at) : NaN;
     const playedAt = Number.isNaN(parsedTime) ? now - idx * 240_000 : parsedTime;
     const trackId = track?.id || `recent_${idx}_${name}`;
+
+    const cover = entry(pickSpotifyImage(track?.album?.images));
+    if (cover) {
+      artwork.tracks[artworkKey('track', name, artistName)] = cover;
+      artwork.albums[artworkKey('album', albumName, artistName)] = cover;
+    }
+    // Multi-artist credits ("A, B") show the primary artist's photo.
+    const primaryId = track?.artists?.[0]?.id;
+    const primaryPhoto = entry(primaryId ? artistImageById.get(primaryId) ?? null : null);
+    if (primaryPhoto && !artwork.artists[artistName]) {
+      artwork.artists[artworkKey('artist', artistName)] = primaryPhoto;
+    }
 
     records.push({
       id: `sp_live_${trackId}_${playedAt}`,
@@ -163,6 +200,7 @@ export function transformSpotifyPayload(
     snapshot: {
       syncedAt: now,
       displayName: payload.profile.display_name?.trim() || payload.profile.id || 'Spotify Listener',
+      avatarUrl: pickSpotifyImage(payload.profile.images),
       product: payload.profile.product === 'premium' ? 'premium' : 'free',
       country: payload.profile.country?.trim() || 'US',
       timeRange,
@@ -172,6 +210,7 @@ export function transformSpotifyPayload(
       isPreview: false,
     },
     records,
+    artwork,
   };
 }
 

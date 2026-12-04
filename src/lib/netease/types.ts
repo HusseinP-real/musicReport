@@ -16,6 +16,8 @@ export interface NeteaseLiveSnapshot {
   syncedAt: number;
   nickname: string;
   uid: string;
+  /** Profile picture from the NetEase account (https CDN URL). */
+  avatarUrl?: string | null;
   vipLabel: string;
   level: number;
   listenSongsCount: number;

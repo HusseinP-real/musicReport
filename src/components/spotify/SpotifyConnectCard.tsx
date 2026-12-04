@@ -70,11 +70,11 @@ export function SpotifyConnectCard() {
       setSyncing(true);
       setFeedback(null);
       try {
-        const { snapshot, records } = await syncSpotifyLive({
+        const { snapshot, records, artwork } = await syncSpotifyLive({
           timeRange: range,
           accessToken: explicitToken,
         });
-        const { addedCount } = applySpotifySync(snapshot, records);
+        const { addedCount } = applySpotifySync(snapshot, records, artwork);
         setStatus((prev) => (prev ? { ...prev, hasSession: true } : prev));
         triggerHaptic('success', { force: true });
         setFeedback({

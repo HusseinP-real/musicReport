@@ -12,6 +12,8 @@ export interface SpotifyRotationItem {
 export interface SpotifyLiveSnapshot {
   syncedAt: number;
   displayName: string;
+  /** Profile picture from the Spotify account (https CDN URL). */
+  avatarUrl?: string | null;
   product: 'premium' | 'free';
   country: string;
   timeRange: SpotifyTimeRange;

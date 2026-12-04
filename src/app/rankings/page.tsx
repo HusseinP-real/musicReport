@@ -17,6 +17,8 @@ import { useI18n } from '@/components/providers/I18nProvider';
 import { useMusicReport } from '@/components/providers/MusicReportProvider';
 import { useYoinTheme } from '@/components/providers/YoinThemeProvider';
 import { ExpressiveChipRow, type ChipOption } from '@/components/yoin/ExpressiveChipRow';
+import { EntityArtwork } from '@/components/report/EntityArtwork';
+import { ReportFilterChips } from '@/components/report/ReportFilterChips';
 import { MaterialShape } from '@/components/yoin/MaterialShape';
 import { SegmentedList, SegmentedRow } from '@/components/yoin/SegmentedList';
 import { YoinMotion } from '@/design/motion';
@@ -31,7 +33,7 @@ type RankingTab = 'tracks' | 'artists' | 'albums';
 type SortBy = 'duration' | 'plays';
 
 export default function RankingsPage() {
-  const { report, records } = useMusicReport();
+  const { report, filteredRecords, artworkFor } = useMusicReport();
   const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
   const { locale, t } = useI18n();
 
@@ -129,8 +131,9 @@ export default function RankingsPage() {
   const detail = useMemo(() => {
     if (!selectedEntity) return null;
     const kind = tab === 'artists' ? 'artist' : tab === 'tracks' ? 'track' : 'album';
-    return getEntityDetail(records, kind, selectedEntity);
-  }, [selectedEntity, tab, records]);
+    // Use the same filtered set as the ranked list so list and detail numbers agree.
+    return getEntityDetail(filteredRecords, kind, selectedEntity);
+  }, [selectedEntity, tab, filteredRecords]);
 
   const topMaxVal = useMemo(() => {
     if (rawList.length === 0) return 1;
@@ -141,6 +144,7 @@ export default function RankingsPage() {
   }, [rawList, sortBy]);
 
   const EntityIcon = tab === 'artists' ? Artist : tab === 'albums' ? Album : MusicNote;
+  const artworkKind = tab === 'artists' ? 'artist' : tab === 'albums' ? 'album' : 'track';
   const listHeaderTitle = t.rankings.countPrefix
     ? `${t.rankings.countPrefix} ${rawList.length} ${t.rankings.countSuffix}`
     : `${rawList.length} ${t.rankings.countSuffix}`;
@@ -167,15 +171,23 @@ export default function RankingsPage() {
             ) : null}
           </div>
 
-          <MaterialShape
-            shape={pickShapeForKey(selectedEntity.name)}
-            size={54}
-            fill={cardPaletteForKey(selectedEntity.name, dark).pal}
-          >
-            <span style={{ color: 'var(--surface)' }}>
-              <EntityIcon size={22} />
-            </span>
-          </MaterialShape>
+          <EntityArtwork
+            url={artworkFor(artworkKind, selectedEntity.key)}
+            kind={artworkKind}
+            alt={selectedEntity.name}
+            size={72}
+            fallback={
+              <MaterialShape
+                shape={pickShapeForKey(selectedEntity.name)}
+                size={54}
+                fill={cardPaletteForKey(selectedEntity.name, dark).pal}
+              >
+                <span style={{ color: 'var(--surface)' }}>
+                  <EntityIcon size={22} />
+                </span>
+              </MaterialShape>
+            }
+          />
         </div>
 
         {/* Dynamic theme focus action */}
@@ -360,6 +372,9 @@ export default function RankingsPage() {
         </div>
       </div>
 
+      {/* Same time-range / source filter as Overview */}
+      <ReportFilterChips />
+
       {/* Mode Tabs + Search */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <ExpressiveChipRow options={tabOptions} value={tab} onChange={setTab} ariaLabel={t.rankings.tabsAria} />
@@ -433,12 +448,21 @@ export default function RankingsPage() {
                       }
                     }}
                     leading={
-                      <span
-                        className="groove-score text-[16px] font-bold"
-                        style={{ color: isSelected ? 'var(--primary)' : 'var(--onSurfaceVariant)' }}
-                      >
-                        {idx + 1}
-                      </span>
+                      <EntityArtwork
+                        url={artworkFor(artworkKind, item.key)}
+                        kind={artworkKind}
+                        alt={item.name}
+                        size={40}
+                        badge={idx + 1}
+                        fallback={
+                          <span
+                            className="groove-score text-[16px] font-bold"
+                            style={{ color: isSelected ? 'var(--primary)' : 'var(--onSurfaceVariant)' }}
+                          >
+                            {idx + 1}
+                          </span>
+                        }
+                      />
                     }
                     title={
                       <div className="flex items-center gap-2">

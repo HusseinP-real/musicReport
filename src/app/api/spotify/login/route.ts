@@ -49,11 +49,16 @@ export async function GET(request: Request) {
   authorizeUrl.searchParams.set('code_challenge_method', 'S256');
   authorizeUrl.searchParams.set('code_challenge', codeChallenge);
 
+  let sealedPkce: string;
+  try {
+    sealedPkce = sealSessionPayload(pkcePayload);
+  } catch {
+    return NextResponse.redirect(
+      new URL('/import?spotify_error=session_secret_missing#spotify', url.origin)
+    );
+  }
+
   const response = NextResponse.redirect(authorizeUrl);
-  response.cookies.set(
-    SPOTIFY_PKCE_COOKIE,
-    sealSessionPayload(pkcePayload),
-    buildCookieOptions(600)
-  );
+  response.cookies.set(SPOTIFY_PKCE_COOKIE, sealedPkce, buildCookieOptions(600));
   return response;
 }

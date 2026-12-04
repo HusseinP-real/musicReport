@@ -1,3 +1,4 @@
+import { artworkKey, type ArtworkPatch } from '@/lib/music/artwork';
 import type { PlayRecord } from '@/lib/music/types';
 import { colorHexFromLabel } from '@/lib/spotify/transform';
 import type {
@@ -42,6 +43,7 @@ export interface NeteaseUserDetailRaw {
     userId?: number | string;
     nickname?: string;
     vipType?: number;
+    avatarUrl?: string;
   };
 }
 
@@ -112,7 +114,7 @@ export function transformNeteasePayload(
   payload: RawNeteaseSyncPayload,
   options: { rankType: NeteaseRankType; loginMethod: NeteaseLoginMethod },
   now = Date.now()
-): { snapshot: NeteaseLiveSnapshot; records: PlayRecord[] } {
+): { snapshot: NeteaseLiveSnapshot; records: PlayRecord[]; artwork: ArtworkPatch } {
   const rankType = options.rankType;
   const isPlaylistFallback = Boolean(payload.isPlaylistFallback);
 
@@ -131,6 +133,14 @@ export function transformNeteasePayload(
       weekCountsByTrackKey.set(parsed.trackKey, parsed.effectivePlayCount);
     });
   }
+
+  const artwork: Required<Pick<ArtworkPatch, 'albums' | 'tracks'>> = { albums: {}, tracks: {} };
+  const rememberArtwork = (parsed: NonNullable<ReturnType<typeof extractEntryFields>>) => {
+    if (!parsed.artworkUrl) return;
+    const entry = { url: parsed.artworkUrl, origin: 'netease' as const, checkedAt: now };
+    artwork.tracks[artworkKey('track', parsed.name, parsed.artistName)] = entry;
+    artwork.albums[artworkKey('album', parsed.albumName, parsed.artistName)] = entry;
+  };
 
   const emittedSongIds = new Set<string>();
   const emittedTrackKeys = new Set<string>();
@@ -171,6 +181,7 @@ export function transformNeteasePayload(
 
     emittedSongIds.add(parsed.songId);
     emittedTrackKeys.add(parsed.trackKey);
+    rememberArtwork(parsed);
 
     for (const artist of parsed.artistList) {
       const aName = artist.name?.trim();
@@ -244,6 +255,7 @@ export function transformNeteasePayload(
       const parsed = extractEntryFields(wEntry, idx);
       if (!parsed) return;
       if (emittedSongIds.has(parsed.songId) || emittedTrackKeys.has(parsed.trackKey)) return;
+      rememberArtwork(parsed);
 
       const recentCount = Math.min(2000, Math.max(1, parsed.effectivePlayCount));
       pushPlaysInWindow(
@@ -273,6 +285,7 @@ export function transformNeteasePayload(
         payload.nickname?.trim() ||
         `UID ${payload.uid}`,
       uid: payload.uid,
+      avatarUrl: normalizeCoverUrl(payload.detail?.profile?.avatarUrl),
       vipLabel,
       level: payload.detail?.level ?? 1,
       listenSongsCount: payload.detail?.listenSongs ?? payload.entries.length,
@@ -283,6 +296,7 @@ export function transformNeteasePayload(
       isPreview: false,
     },
     records: records.sort((a, b) => b.playedAt - a.playedAt),
+    artwork,
   };
 }
 

@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { sealSessionPayload, unsealSessionPayload } from '@/lib/server/sessionCookie';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  sealSessionPayload,
+  SessionSecretMissingError,
+  unsealSessionPayload,
+} from '@/lib/server/sessionCookie';
 
 describe('AES-256-GCM stateless session cookie helper', () => {
   it('seals and unseals structured payloads symmetrically', () => {
@@ -26,5 +30,37 @@ describe('AES-256-GCM stateless session cookie helper', () => {
     expect(unsealSessionPayload('')).toBeNull();
     expect(unsealSessionPayload('invalid.cookie')).toBeNull();
     expect(unsealSessionPayload(undefined)).toBeNull();
+  });
+});
+
+describe('session secret enforcement', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('refuses to seal in production when SESSION_COOKIE_SECRET is missing or too short', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SESSION_COOKIE_SECRET', '');
+    expect(() => sealSessionPayload({ uid: '1' })).toThrow(SessionSecretMissingError);
+
+    vi.stubEnv('SESSION_COOKIE_SECRET', 'too-short');
+    expect(() => sealSessionPayload({ uid: '1' })).toThrow(SessionSecretMissingError);
+  });
+
+  it('does not borrow other platform secrets as the cookie key', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SESSION_COOKIE_SECRET', '');
+    vi.stubEnv('SPOTIFY_CLIENT_SECRET', 'x'.repeat(40));
+    expect(() => sealSessionPayload({ uid: '1' })).toThrow(SessionSecretMissingError);
+  });
+
+  it('round-trips with a proper production secret and rejects cookies sealed with another key', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SESSION_COOKIE_SECRET', 'a'.repeat(40));
+    const sealed = sealSessionPayload({ uid: '42' });
+    expect(unsealSessionPayload(sealed)).toEqual({ uid: '42' });
+
+    vi.stubEnv('SESSION_COOKIE_SECRET', 'b'.repeat(40));
+    expect(unsealSessionPayload(sealed)).toBeNull();
   });
 });

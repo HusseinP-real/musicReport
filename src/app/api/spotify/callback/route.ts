@@ -88,12 +88,17 @@ export async function GET(request: Request) {
     `/import?spotify_sync=1&range=${encodeURIComponent(pkce.timeRange)}#spotify`,
     url.origin
   );
+  let sealedSession: string;
+  try {
+    sealedSession = sealSessionPayload(sessionPayload);
+  } catch {
+    return NextResponse.redirect(
+      new URL('/import?spotify_error=session_secret_missing#spotify', url.origin)
+    );
+  }
+
   const response = NextResponse.redirect(successUrl);
   response.cookies.delete(SPOTIFY_PKCE_COOKIE);
-  response.cookies.set(
-    SPOTIFY_SESSION_COOKIE,
-    sealSessionPayload(sessionPayload),
-    buildCookieOptions(30 * 86_400)
-  );
+  response.cookies.set(SPOTIFY_SESSION_COOKIE, sealedSession, buildCookieOptions(30 * 86_400));
   return response;
 }

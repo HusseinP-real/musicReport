@@ -58,7 +58,9 @@ export function NeteaseConnectCard() {
     neteaseSnapshot?.loginMethod ?? 'qr'
   );
   const [rankType, setRankType] = useState<NeteaseRankType>(neteaseSnapshot?.rankType ?? 'all');
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  // True once a login on this page set the HttpOnly session cookie. The sealed
+  // session itself never reaches client-side JavaScript.
+  const [sessionReady, setSessionReady] = useState(false);
 
   // QR state
   const [qrGenerated, setQrGenerated] = useState(false);
@@ -133,7 +135,6 @@ export function NeteaseConnectCard() {
       method: NeteaseLoginMethod;
       uid?: string;
       cookie?: string;
-      explicitSessionToken?: string | null;
     }) => {
       setSyncing(true);
       setFeedback(null);
@@ -143,13 +144,10 @@ export function NeteaseConnectCard() {
           loginMethod: options.method,
           uid: options.uid,
           cookie: options.cookie,
-          sessionToken: options.explicitSessionToken ?? sessionToken ?? undefined,
         });
-        if (res.sessionToken) {
-          setSessionToken(res.sessionToken);
-        }
+        setSessionReady(true);
         setRankType(res.snapshot.rankType);
-        const { addedCount } = applyNeteaseSync(res.snapshot, res.records);
+        const { addedCount } = applyNeteaseSync(res.snapshot, res.records, res.artwork);
         setStatus((prev) => (prev ? { ...prev, hasSession: true } : prev));
         triggerHaptic('success', { force: true });
         setFeedback({
@@ -166,7 +164,7 @@ export function NeteaseConnectCard() {
         setSyncing(false);
       }
     },
-    [applyNeteaseSync, sessionToken, t.netease.syncedOkPrefix, t.netease.syncedOkSuffix]
+    [applyNeteaseSync, t.netease.syncedOkPrefix, t.netease.syncedOkSuffix]
   );
 
   useEffect(() => {
@@ -183,9 +181,7 @@ export function NeteaseConnectCard() {
       void checkNeteaseQr(qrKey)
         .then((res) => {
           if (res.authorized) {
-            if (res.sessionToken) {
-              setSessionToken(res.sessionToken);
-            }
+            setSessionReady(true);
             setQrGenerated(false);
             setQrKey(null);
             setQrImgUrl(null);
@@ -195,7 +191,6 @@ export function NeteaseConnectCard() {
             void runLiveSync({
               rank: rankType,
               method: 'qr',
-              explicitSessionToken: res.sessionToken,
             });
           } else if (res.scanned) {
             setQrScanned(true);
@@ -264,14 +259,11 @@ export function NeteaseConnectCard() {
         smsCode.trim(),
         countryCode.replace('+', '')
       );
-      if (res.sessionToken) {
-        setSessionToken(res.sessionToken);
-      }
+      setSessionReady(true);
       await runLiveSync({
         rank: rankType,
         method: 'phone',
         uid: res.uid,
-        explicitSessionToken: res.sessionToken,
       });
     } catch (err) {
       triggerHaptic('error', { force: true });
@@ -285,7 +277,7 @@ export function NeteaseConnectCard() {
 
   const handleCookieLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uidInput.trim() && !cookieInput.trim() && !status?.hasSession && !sessionToken) {
+    if (!uidInput.trim() && !cookieInput.trim() && !status?.hasSession && !sessionReady) {
       triggerHaptic('error', { force: true });
       setFeedback({ kind: 'err', text: t.netease.uidOrCookieRequiredErr });
       return;
@@ -314,7 +306,7 @@ export function NeteaseConnectCard() {
     triggerHaptic('heavy');
     await logoutNeteaseSession();
     setStatus((prev) => (prev ? { ...prev, hasSession: false } : prev));
-    setSessionToken(null);
+    setSessionReady(false);
     setQrGenerated(false);
     setQrKey(null);
     setQrImgUrl(null);
@@ -353,7 +345,7 @@ export function NeteaseConnectCard() {
       ? t.netease.qrScannedBadge
       : qrGenerated && qrSecondsLeft > 0
         ? t.netease.qrWaitingBadge
-        : status?.hasSession || sessionToken
+        : status?.hasSession || sessionReady
           ? t.netease.sessionReadyBadge
           : t.netease.directUidReadyBadge;
 
@@ -362,7 +354,7 @@ export function NeteaseConnectCard() {
       qrScanned ||
       (qrGenerated && qrSecondsLeft > 0) ||
       status?.hasSession ||
-      sessionToken
+      sessionReady
   );
 
   return (

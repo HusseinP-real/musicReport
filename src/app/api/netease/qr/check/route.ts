@@ -51,7 +51,6 @@ export async function GET(request: Request) {
           scanned: code === 802,
           nickname: checkRes.nickname,
           message: checkRes.message ?? '',
-          sessionToken,
         },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
@@ -107,7 +106,6 @@ export async function GET(request: Request) {
         scanned: code === 802,
         nickname: data.nickname,
         message: data.message ?? '',
-        sessionToken,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );

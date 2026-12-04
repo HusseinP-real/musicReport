@@ -1,13 +1,29 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
+// Only used outside production (local dev / tests). Never used to protect real sessions.
 const DEFAULT_DEV_SECRET = 'musicreport-local-stateless-dev-key-v1';
+const MIN_SECRET_LENGTH = 32;
+
+export class SessionSecretMissingError extends Error {
+  constructor() {
+    super(
+      `SESSION_COOKIE_SECRET must be set to a random string of at least ${MIN_SECRET_LENGTH} characters in production.`
+    );
+    this.name = 'SessionSecretMissingError';
+  }
+}
 
 function getEncryptionKey(): Buffer {
-  const secret =
-    process.env.SESSION_COOKIE_SECRET?.trim() ||
-    process.env.SPOTIFY_CLIENT_SECRET?.trim() ||
-    process.env.APPLE_MUSIC_PRIVATE_KEY?.trim() ||
-    DEFAULT_DEV_SECRET;
+  const secret = process.env.SESSION_COOKIE_SECRET?.trim();
+
+  if (!secret || secret.length < MIN_SECRET_LENGTH) {
+    // Fail closed: a missing/weak secret in production would let anyone forge or
+    // decrypt session cookies (the dev fallback is public in the repo).
+    if (process.env.NODE_ENV === 'production') {
+      throw new SessionSecretMissingError();
+    }
+    return createHash('sha256').update(secret || DEFAULT_DEV_SECRET).digest();
+  }
 
   return createHash('sha256').update(secret).digest();
 }

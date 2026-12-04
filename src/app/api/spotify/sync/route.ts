@@ -131,28 +131,51 @@ export async function POST(request: Request) {
   const savedTracksTotal =
     savedRes.status === 'fulfilled' ? savedRes.value.data?.total ?? 0 : 0;
 
-  const { snapshot, records } = transformSpotifyPayload(
+  // Artist photos for the artists the user actually played (one batch call, best effort).
+  const artistIds = Array.from(
+    new Set(
+      recentlyPlayed
+        .map((item) => item.track?.artists?.[0]?.id)
+        .filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(id))
+    )
+  ).slice(0, 50);
+  const artistDetails =
+    artistIds.length > 0
+      ? await fetchSpotifyJson<{ artists?: SpotifyArtistRaw[] }>(
+          `https://api.spotify.com/v1/artists?ids=${artistIds.join(',')}`,
+          token
+        )
+          .then((r) => r.data?.artists?.filter(Boolean) ?? [])
+          .catch(() => [])
+      : [];
+
+  const { snapshot, records, artwork } = transformSpotifyPayload(
     {
       profile: meRes.data,
       recentlyPlayed,
       topTracks,
       topArtists,
       savedTracksTotal,
+      artistDetails,
     },
     timeRange
   );
 
   const response = NextResponse.json(
-    { snapshot, records },
+    { snapshot, records, artwork },
     { status: 200, headers: { 'Cache-Control': 'no-store' } }
   );
 
   if (refreshedSession) {
-    response.cookies.set(
-      SPOTIFY_SESSION_COOKIE,
-      sealSessionPayload(refreshedSession),
-      buildCookieOptions(30 * 86_400)
-    );
+    try {
+      response.cookies.set(
+        SPOTIFY_SESSION_COOKIE,
+        sealSessionPayload(refreshedSession),
+        buildCookieOptions(30 * 86_400)
+      );
+    } catch {
+      // Session secret misconfigured: still return the synced data, just don't persist the refresh.
+    }
   }
 
   return response;

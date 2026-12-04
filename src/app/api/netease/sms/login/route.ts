@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       const sessionToken = sealSessionPayload(payload);
 
       const response = NextResponse.json(
-        { ok: true, uid, sessionToken },
+        { ok: true, uid },
         { status: 200, headers: { 'Cache-Control': 'no-store' } }
       );
       response.cookies.set(
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     const sessionToken = sealSessionPayload(payload);
 
     const response = NextResponse.json(
-      { ok: true, uid, sessionToken },
+      { ok: true, uid },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
     response.cookies.set(

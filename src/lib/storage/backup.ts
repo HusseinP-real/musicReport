@@ -1,4 +1,5 @@
 import type { AppleMusicLiveSnapshot } from '@/lib/apple-music/types';
+import { sanitizeArtworkIndex, type ArtworkIndex } from '@/lib/music/artwork';
 import type { ImportedSourceMeta, PlayRecord } from '@/lib/music/types';
 import type { NeteaseLiveSnapshot } from '@/lib/netease/types';
 import type { SpotifyLiveSnapshot } from '@/lib/spotify/types';
@@ -12,6 +13,8 @@ export interface PersistedBrowserState {
   appleMusicSnapshot: AppleMusicLiveSnapshot | null;
   spotifySnapshot: SpotifyLiveSnapshot | null;
   neteaseSnapshot: NeteaseLiveSnapshot | null;
+  /** Cover / artist photo URLs keyed like RankedEntity keys. Optional for older saves. */
+  artwork?: ArtworkIndex;
 }
 
 export interface MusicReportBackupBundle extends PersistedBrowserState {
@@ -32,6 +35,7 @@ export function serializeBackupBundle(
     appleMusicSnapshot: state.appleMusicSnapshot,
     spotifySnapshot: state.spotifySnapshot,
     neteaseSnapshot: state.neteaseSnapshot,
+    artwork: state.artwork,
   };
   return JSON.stringify(bundle);
 }
@@ -87,5 +91,6 @@ export function parseBackupBundle(rawJson: string): PersistedBrowserState {
     ),
     spotifySnapshot: sanitizeOptionalSnapshot<SpotifyLiveSnapshot>(parsed.spotifySnapshot),
     neteaseSnapshot: sanitizeOptionalSnapshot<NeteaseLiveSnapshot>(parsed.neteaseSnapshot),
+    artwork: sanitizeArtworkIndex(parsed.artwork),
   };
 }

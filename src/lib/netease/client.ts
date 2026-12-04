@@ -1,5 +1,6 @@
 'use client';
 
+import type { ArtworkPatch } from '@/lib/music/artwork';
 import type { PlayRecord } from '@/lib/music/types';
 import type { NeteaseLiveSnapshot, NeteaseLoginMethod, NeteaseRankType } from './types';
 
@@ -46,7 +47,6 @@ export async function checkNeteaseQr(key: string): Promise<{
   scanned: boolean;
   nickname?: string;
   message?: string;
-  sessionToken?: string;
 }> {
   const res = await fetch(`/api/netease/qr/check?key=${encodeURIComponent(key)}`, {
     method: 'GET',
@@ -59,7 +59,6 @@ export async function checkNeteaseQr(key: string): Promise<{
     scanned?: boolean;
     nickname?: string;
     message?: string;
-    sessionToken?: string;
     error?: string;
   };
   if (!res.ok) {
@@ -71,7 +70,6 @@ export async function checkNeteaseQr(key: string): Promise<{
     scanned: Boolean(data.scanned),
     nickname: data.nickname,
     message: data.message,
-    sessionToken: data.sessionToken,
   };
 }
 
@@ -92,7 +90,7 @@ export async function loginNeteaseSms(
   phone: string,
   captcha: string,
   countrycode: string
-): Promise<{ uid?: string; sessionToken?: string }> {
+): Promise<{ uid?: string }> {
   const res = await fetch('/api/netease/sms/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -102,13 +100,12 @@ export async function loginNeteaseSms(
   const data = (await res.json()) as {
     ok?: boolean;
     uid?: string;
-    sessionToken?: string;
     error?: string;
   };
   if (!res.ok || !data.ok) {
     throw new Error(data.error || `NetEase SMS login failed (${res.status})`);
   }
-  return { uid: data.uid, sessionToken: data.sessionToken };
+  return { uid: data.uid };
 }
 
 export async function syncNeteaseLive(options: {
@@ -116,8 +113,7 @@ export async function syncNeteaseLive(options: {
   loginMethod: NeteaseLoginMethod;
   uid?: string;
   cookie?: string;
-  sessionToken?: string;
-}): Promise<{ snapshot: NeteaseLiveSnapshot; records: PlayRecord[]; sessionToken?: string }> {
+}): Promise<{ snapshot: NeteaseLiveSnapshot; records: PlayRecord[]; artwork?: ArtworkPatch }> {
   const res = await fetch('/api/netease/sync', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -127,7 +123,7 @@ export async function syncNeteaseLive(options: {
   const data = (await res.json()) as {
     snapshot?: NeteaseLiveSnapshot;
     records?: PlayRecord[];
-    sessionToken?: string;
+    artwork?: ArtworkPatch;
     error?: string;
   };
   if (!res.ok || !data.snapshot || !Array.isArray(data.records)) {
@@ -136,7 +132,7 @@ export async function syncNeteaseLive(options: {
   return {
     snapshot: data.snapshot,
     records: data.records,
-    sessionToken: data.sessionToken,
+    artwork: data.artwork,
   };
 }
 
