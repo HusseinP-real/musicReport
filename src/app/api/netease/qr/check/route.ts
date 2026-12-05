@@ -1,8 +1,9 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { ensureAnonymousSession } from '@/lib/netease/anonymous';
 import {
   createHandshakeContext,
-  NETEASE_LOGIN_CTX_COOKIE,
+  NETEASE_QR_CTX_COOKIE,
   type NeteaseHandshakeContext,
 } from '@/lib/netease/device';
 import { eapiPost } from '@/lib/netease/eapi';
@@ -82,17 +83,17 @@ export async function GET(request: Request) {
 
     const cookieStore = await cookies();
     const sealedCtx = unsealSessionPayload<NeteaseHandshakeContext>(
-      cookieStore.get(NETEASE_LOGIN_CTX_COOKIE)?.value
+      cookieStore.get(NETEASE_QR_CTX_COOKIE)?.value
     );
     const ctx: NeteaseHandshakeContext =
       sealedCtx && sealedCtx.qrKey === key
         ? sealedCtx
-        : {
+        : await ensureAnonymousSession({
             ...createHandshakeContext(),
             qrKey: key,
             qrProtocol: 'eapi',
             qrType: 3,
-          };
+          });
 
     const pollRes =
       ctx.qrProtocol === 'weapi'
@@ -176,10 +177,10 @@ export async function GET(request: Request) {
         sessionToken,
         buildCookieOptions(30 * 86_400)
       );
-      response.cookies.set(NETEASE_LOGIN_CTX_COOKIE, '', buildCookieOptions(0));
+      response.cookies.set(NETEASE_QR_CTX_COOKIE, '', buildCookieOptions(0));
     } else if (code === 801 || code === 802) {
       response.cookies.set(
-        NETEASE_LOGIN_CTX_COOKIE,
+        NETEASE_QR_CTX_COOKIE,
         sealSessionPayload(ctx),
         buildCookieOptions(600)
       );

@@ -8,7 +8,9 @@ import { createHash, randomBytes } from 'node:crypto';
 
 export const NETEASE_PC_APPVER = '3.1.17.204416';
 export const NETEASE_PC_OSVER = 'Microsoft-Windows-10-Professional-build-19045-64bit';
-export const NETEASE_LOGIN_CTX_COOKIE = 'mr_netease_login_ctx';
+export const NETEASE_QR_CTX_COOKIE = 'mr_netease_qr_ctx';
+export const NETEASE_SMS_CTX_COOKIE = 'mr_netease_sms_ctx';
+export const NETEASE_LOGIN_CTX_COOKIE = NETEASE_QR_CTX_COOKIE;
 
 const ID_XOR_KEY_1 = '3go8&$8*3*3h0k(2)2';
 

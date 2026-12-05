@@ -3,10 +3,9 @@ import { NextResponse } from 'next/server';
 import { ensureAnonymousSession } from '@/lib/netease/anonymous';
 import {
   createHandshakeContext,
-  NETEASE_LOGIN_CTX_COOKIE,
+  NETEASE_SMS_CTX_COOKIE,
   type NeteaseHandshakeContext,
 } from '@/lib/netease/device';
-import { eapiPost } from '@/lib/netease/eapi';
 import {
   extractCookieField,
   extractMusicU,
@@ -73,7 +72,10 @@ export async function POST(request: Request) {
 
       if (loginRes.code !== 200) {
         return NextResponse.json(
-          { error: loginRes.message || `SMS login failed (code ${loginRes.code})` },
+          {
+            error: `${loginRes.message || 'SMS login failed'} (NetEase ${loginRes.code ?? 'unknown'})`,
+            neteaseCode: loginRes.code,
+          },
           { status: 401, headers: { 'Cache-Control': 'no-store' } }
         );
       }
@@ -98,57 +100,30 @@ export async function POST(request: Request) {
 
     const cookieStore = await cookies();
     const existingCtx = unsealSessionPayload<NeteaseHandshakeContext>(
-      cookieStore.get(NETEASE_LOGIN_CTX_COOKIE)?.value
+      cookieStore.get(NETEASE_SMS_CTX_COOKIE)?.value
     );
     const ctx = await ensureAnonymousSession(existingCtx ?? createHandshakeContext());
 
-    let data: CellphoneLoginResponse = {};
-    let musicU: string | undefined;
-    let csrf: string | undefined;
-
-    try {
-      const res = await eapiPost<CellphoneLoginResponse>(
-        '/api/w/login/cellphone',
-        {
-          phone,
-          countrycode,
-          captcha,
-          rememberLogin: 'true',
-          type: '1',
-          https: 'true',
-        },
-        { ctx }
-      );
-      data = res.data;
-      musicU = res.musicU;
-      csrf = res.csrf;
-    } catch {
-      data = {};
-    }
-
-    // Do not double-submit an invalid verification code (503).
-    if (data.code !== 200 && data.code !== 503) {
-      const weRes = await weapiPost<CellphoneLoginResponse>(
-        'https://music.163.com/weapi/w/login/cellphone',
-        {
-          type: '1',
-          https: 'true',
-          phone,
-          countrycode,
-          captcha,
-          remember: 'true',
-          secureCaptcha: '',
-        },
-        { ctx }
-      );
-      data = weRes.data;
-      musicU = weRes.musicU;
-      csrf = weRes.csrf;
-    }
+    const { data, musicU, csrf } = await weapiPost<CellphoneLoginResponse>(
+      'https://music.163.com/weapi/w/login/cellphone',
+      {
+        type: '1',
+        https: 'true',
+        phone,
+        countrycode,
+        captcha,
+        remember: 'true',
+        secureCaptcha: '',
+      },
+      { ctx }
+    );
 
     if (data.code !== 200) {
       return NextResponse.json(
-        { error: data.message || `SMS login failed (code ${data.code})` },
+        {
+          error: `${data.message || 'SMS login failed'} (NetEase ${data.code ?? 'unknown'})`,
+          neteaseCode: data.code,
+        },
         { status: 401, headers: { 'Cache-Control': 'no-store' } }
       );
     }
@@ -179,7 +154,7 @@ export async function POST(request: Request) {
       sessionToken,
       buildCookieOptions(30 * 86_400)
     );
-    response.cookies.set(NETEASE_LOGIN_CTX_COOKIE, '', buildCookieOptions(0));
+    response.cookies.set(NETEASE_SMS_CTX_COOKIE, '', buildCookieOptions(0));
     return response;
   } catch (err) {
     if (err instanceof SessionSecretMissingError) {

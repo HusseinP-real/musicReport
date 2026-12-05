@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { NETEASE_LOGIN_CTX_COOKIE } from '@/lib/netease/device';
+import { NETEASE_QR_CTX_COOKIE, NETEASE_SMS_CTX_COOKIE } from '@/lib/netease/device';
 import { NETEASE_SESSION_COOKIE } from '@/lib/netease/serverProxy';
 
 export const runtime = 'nodejs';
@@ -12,6 +12,7 @@ export async function POST() {
     { status: 200, headers: { 'Cache-Control': 'no-store' } }
   );
   response.cookies.delete(NETEASE_SESSION_COOKIE);
-  response.cookies.delete(NETEASE_LOGIN_CTX_COOKIE);
+  response.cookies.delete(NETEASE_QR_CTX_COOKIE);
+  response.cookies.delete(NETEASE_SMS_CTX_COOKIE);
   return response;
 }

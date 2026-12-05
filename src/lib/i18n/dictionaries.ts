@@ -346,6 +346,8 @@ export interface Dictionary {
     smsRiskHint: string;
     codeSentNotice: string;
     sessionSecretMissingErr: string;
+    cloudVerifyBlockedErr: string;
+    switchToUidCta: string;
     uidLabel: string;
     uidPlaceholder: string;
     uidHint: string;
@@ -743,7 +745,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       qrExpiresPrefix: '有效期剩余',
       countryCodeAria: '国家或地区区号',
       phonePlaceholder: '输入网易云绑定手机号',
-      codePlaceholder: '6 位短信验证码',
+      codePlaceholder: '4–6 位短信验证码',
       sendCodeBtn: '获取验证码',
       resendCodeSuffix: 's 后重发',
       phoneLoginBtn: '登录并连接',
@@ -752,9 +754,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       smsRiskHint: '网易云对验证码登录做了风控，建议改用扫码登录。',
       codeSentNotice: '验证码已发送至手机，请输入收到的短信验证码。',
       sessionSecretMissingErr: '服务端缺少 SESSION_COOKIE_SECRET 配置，暂时无法保存网易云登录会话。',
-      uidLabel: '网易云用户 UID',
-      uidPlaceholder: '例如 32953014（个人主页 URL 中的 id 参数）',
-      uidHint: '若账号已开启「听歌排行公开」，仅填 UID 即可免密读取周榜 / 总榜 Top 100。',
+      cloudVerifyBlockedErr:
+        '网易云检测到当前请求来自云端服务器 IP，触发了官方人机验证（-462 / 8821），第三方网页无法直接弹出网易滑块。建议直接使用「UID / 主页链接」免登录同步，或在浏览器登录 music.163.com 后粘贴 MUSIC_U。',
+      switchToUidCta: '改用 UID / 主页链接同步 →',
+      uidLabel: '网易云主页链接或 UID',
+      uidPlaceholder: '粘贴网易云个人主页分享链接，或输入 UID（如 32953014）',
+      uidHint:
+        '可在网易云 App「我的 → 头像 → 右上角分享 → 复制链接」直接粘贴到这里；若账号已开启「听歌排行公开」，无需登录或验证码即可同步周榜 / 总榜 Top 100。',
       cookieLabel: 'MUSIC_U Cookie（可选，用于读取私密排行与红心歌单）',
       cookiePlaceholder: '粘贴 MUSIC_U=... 凭据值',
       cookieLoginBtn: '连接并拉取排行',
@@ -1153,7 +1159,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       qrExpiresPrefix: 'Expires in',
       countryCodeAria: 'Country dialing code',
       phonePlaceholder: 'Bound phone number',
-      codePlaceholder: '6-digit SMS code',
+      codePlaceholder: 'SMS code (4–6 digits)',
       sendCodeBtn: 'Send Code',
       resendCodeSuffix: 's resend',
       phoneLoginBtn: 'Sign in & Connect',
@@ -1162,9 +1168,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       smsRiskHint: 'NetEase risk control blocked SMS login. Try QR login instead.',
       codeSentNotice: 'Verification code sent — enter the SMS code to sign in.',
       sessionSecretMissingErr: 'Server is missing SESSION_COOKIE_SECRET and cannot persist NetEase sessions.',
-      uidLabel: 'NetEase User UID',
-      uidPlaceholder: 'e.g. 32953014 (the id param from your profile URL)',
-      uidHint: 'If your listening rankings are public, UID alone can fetch weekly and all-time Top 100 without a password.',
+      cloudVerifyBlockedErr:
+        'NetEase flagged the cloud server IP and requested an official human-verification challenge (-462 / 8821) that third-party sites cannot embed. Switch to "UID / Cookie" to sync directly with your profile share link / UID, or paste MUSIC_U from music.163.com.',
+      switchToUidCta: 'Use UID / Profile Link →',
+      uidLabel: 'NetEase Profile Link or UID',
+      uidPlaceholder: 'Paste NetEase profile share link or UID (e.g. 32953014)',
+      uidHint:
+        'In the NetEase app, share your profile and paste the copied link (or numeric UID) here. If listening rankings are public, this syncs weekly & all-time Top 100 without signing in.',
       cookieLabel: 'MUSIC_U Cookie (optional, for private rankings & liked playlists)',
       cookiePlaceholder: 'Paste MUSIC_U=... cookie value',
       cookieLoginBtn: 'Connect & Fetch Rankings',

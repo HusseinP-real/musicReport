@@ -20,6 +20,30 @@ export function getNeteaseProxyBase(): string | null {
   }
 }
 
+export function extractNeteaseUid(rawInput: string | undefined | null): string | undefined {
+  if (!rawInput) return undefined;
+  const trimmed = rawInput.trim();
+  if (!trimmed) return undefined;
+
+  if (/^\d{4,15}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  const urlMatch = trimmed.match(
+    /(?:[?&](?:id|userid|userId)=|\/user\/home\?id=|\/user\?id=)(\d{4,15})/i
+  );
+  if (urlMatch?.[1]) {
+    return urlMatch[1];
+  }
+
+  const standaloneMatch = trimmed.match(/\b(\d{5,15})\b/);
+  if (standaloneMatch?.[1]) {
+    return standaloneMatch[1];
+  }
+
+  return undefined;
+}
+
 export function extractCookieField(
   rawCookieInput: string | undefined | null,
   fieldName: string

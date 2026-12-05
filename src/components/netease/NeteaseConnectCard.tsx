@@ -41,9 +41,19 @@ import {
   syncNeteaseLive,
   type NeteaseStatusResponse,
 } from '@/lib/netease/client';
+import { extractNeteaseUid } from '@/lib/netease/serverProxy';
 import type { NeteaseLoginMethod, NeteaseRankType } from '@/lib/netease/types';
 
 const COUNTRY_CODES = ['+86', '+61', '+852', '+886', '+81', '+1'] as const;
+
+function isNeteaseRiskError(code?: number, message?: string): boolean {
+  return (
+    code === -462 ||
+    code === 8821 ||
+    code === -460 ||
+    /(-462|-460|8821|请完成验证操作|行为验证码|风险|risk)/i.test(message ?? '')
+  );
+}
 
 export function NeteaseConnectCard() {
   const { locale, t } = useI18n();
@@ -85,9 +95,11 @@ export function NeteaseConnectCard() {
 
   const [syncing, setSyncing] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'info' | 'err'; text: string } | null>(
-    null
-  );
+  const [feedback, setFeedback] = useState<{
+    kind: 'ok' | 'info' | 'err';
+    text: string;
+    action?: 'switchToUid';
+  } | null>(null);
 
   const tone = getServiceTone('netease', activeSeed.h, dark);
   const activeRankType = neteaseSnapshot?.rankType ?? rankType;
@@ -186,7 +198,7 @@ export function NeteaseConnectCard() {
   }, [qrActive]);
 
   useEffect(() => {
-    if (neteaseSnapshot || !qrActive || !qrKey) return;
+    if (neteaseSnapshot || loginMethod !== 'qr' || !qrActive || !qrKey) return;
     let cancelled = false;
     let timer: number | undefined;
 
@@ -217,15 +229,23 @@ export function NeteaseConnectCard() {
           setQrScanned(false);
           return;
         } else if (res.code !== 801) {
-          // Anything else (e.g. 8821 risk verification) means this QR won't
+          // Anything else (e.g. -462 / 8821 risk verification) means this QR won't
           // log in. Stop and say so rather than polling silently until expiry.
           setQrSecondsLeft(0);
           setQrScanned(false);
           triggerHaptic('error', { force: true });
-          setFeedback({
-            kind: 'err',
-            text: `${res.message || t.netease.qrRejectedErr} (NetEase ${res.code})`,
-          });
+          setFeedback(
+            isNeteaseRiskError(res.code, res.message)
+              ? {
+                  kind: 'err',
+                  text: t.netease.cloudVerifyBlockedErr,
+                  action: 'switchToUid',
+                }
+              : {
+                  kind: 'err',
+                  text: `${res.message || t.netease.qrRejectedErr} (NetEase ${res.code})`,
+                }
+          );
           return;
         }
       } catch (err: unknown) {
@@ -257,7 +277,16 @@ export function NeteaseConnectCard() {
         window.clearTimeout(timer);
       }
     };
-  }, [neteaseSnapshot, qrActive, qrKey, rankType, runLiveSync, t.netease.qrRejectedErr]);
+  }, [
+    neteaseSnapshot,
+    loginMethod,
+    qrActive,
+    qrKey,
+    rankType,
+    runLiveSync,
+    t.netease.cloudVerifyBlockedErr,
+    t.netease.qrRejectedErr,
+  ]);
 
   useEffect(() => {
     if (smsCooldown <= 0) return;
@@ -289,10 +318,16 @@ export function NeteaseConnectCard() {
       setFeedback({ kind: 'info', text: t.netease.codeSentNotice });
     } catch (err) {
       triggerHaptic('error', { force: true });
-      setFeedback({
-        kind: 'err',
-        text: err instanceof Error ? err.message : 'Failed to send SMS',
-      });
+      const message = err instanceof Error ? err.message : 'Failed to send SMS';
+      setFeedback(
+        isNeteaseRiskError(undefined, message)
+          ? {
+              kind: 'err',
+              text: t.netease.cloudVerifyBlockedErr,
+              action: 'switchToUid',
+            }
+          : { kind: 'err', text: message }
+      );
     }
   };
 
@@ -322,17 +357,26 @@ export function NeteaseConnectCard() {
     } catch (err) {
       triggerHaptic('error', { force: true });
       const message = err instanceof Error ? err.message : 'SMS login failed';
-      setFeedback({
-        kind: 'err',
-        text: /风险|risk|-462|8821|10004/i.test(message) ? `${message} — ${t.netease.smsRiskHint}` : message,
-      });
+      setFeedback(
+        isNeteaseRiskError(undefined, message)
+          ? {
+              kind: 'err',
+              text: t.netease.cloudVerifyBlockedErr,
+              action: 'switchToUid',
+            }
+          : {
+              kind: 'err',
+              text: /10004/.test(message) ? `${message} — ${t.netease.smsRiskHint}` : message,
+            }
+      );
       setSyncing(false);
     }
   };
 
   const handleCookieLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uidInput.trim() && !cookieInput.trim() && !status?.hasSession && !sessionReady) {
+    const extractedUid = extractNeteaseUid(uidInput);
+    if (!extractedUid && !cookieInput.trim() && !status?.hasSession && !sessionReady) {
       triggerHaptic('error', { force: true });
       setFeedback({ kind: 'err', text: t.netease.uidOrCookieRequiredErr });
       return;
@@ -341,7 +385,7 @@ export function NeteaseConnectCard() {
     await runLiveSync({
       rank: rankType,
       method: 'cookie',
-      uid: uidInput.trim() || undefined,
+      uid: extractedUid || undefined,
       cookie: cookieInput.trim() || undefined,
     });
   };
@@ -738,7 +782,7 @@ export function NeteaseConnectCard() {
                 </label>
                 <input
                   type="text"
-                  inputMode="numeric"
+                  inputMode="text"
                   value={uidInput}
                   onChange={(e) => setUidInput(e.target.value)}
                   placeholder={t.netease.uidPlaceholder}
@@ -858,13 +902,13 @@ export function NeteaseConnectCard() {
                   : 'var(--onSurface)',
           }}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-start gap-2.5">
             {feedback.kind === 'ok' ? (
-              <CheckCircle size={17} style={{ color: tone.accent }} />
+              <CheckCircle size={17} className="mt-0.5 shrink-0" style={{ color: tone.accent }} />
             ) : feedback.kind === 'err' ? (
-              <ErrorIcon size={17} />
+              <ErrorIcon size={17} className="mt-0.5 shrink-0" />
             ) : (
-              <Info size={17} style={{ color: tone.accent }} />
+              <Info size={17} className="mt-0.5 shrink-0" style={{ color: tone.accent }} />
             )}
             <span>{feedback.text}</span>
           </div>
@@ -877,6 +921,19 @@ export function NeteaseConnectCard() {
             >
               {t.importPage.viewReportCta}
             </Link>
+          ) : feedback.kind === 'err' && feedback.action === 'switchToUid' ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('selection');
+                setLoginMethod('cookie');
+                setFeedback(null);
+              }}
+              className="inline-flex shrink-0 cursor-pointer items-center rounded-full px-3.5 py-1 text-[12px] font-semibold"
+              style={{ background: tone.accent, color: tone.onAccent }}
+            >
+              {t.netease.switchToUidCta}
+            </button>
           ) : null}
         </div>
       ) : null}

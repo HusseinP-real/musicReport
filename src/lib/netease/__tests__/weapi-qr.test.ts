@@ -12,6 +12,7 @@ import {
   encodeQrCodeSvgDataUrl,
 } from '@/lib/netease/qrSvg';
 import { encryptWeapi } from '@/lib/netease/weapi';
+import { extractNeteaseUid } from '@/lib/netease/serverProxy';
 
 const WEAPI_IV = Buffer.from('0102030405060708', 'utf8');
 const WEAPI_PRESET_KEY = Buffer.from('0CoJUm6Qyw8W8jud', 'utf8');
@@ -157,5 +158,17 @@ describe('NetEase eapi & device handshake context', () => {
 
     const withoutAnon = cookiesFromContext(ctx, { includeMusicA: false });
     expect(withoutAnon.has('MUSIC_A')).toBe(false);
+  });
+});
+
+describe('extractNeteaseUid', () => {
+  it('extracts numeric UIDs from plain input, share text, and web URLs', () => {
+    expect(extractNeteaseUid('32953014')).toBe('32953014');
+    expect(
+      extractNeteaseUid('分享云村用户的个人主页《》https://y.music.163.com/m/user?id=32953014 (@网易云音乐)')
+    ).toBe('32953014');
+    expect(extractNeteaseUid('https://music.163.com/#/user/home?id=123456789')).toBe('123456789');
+    expect(extractNeteaseUid('')).toBeUndefined();
+    expect(extractNeteaseUid('no id here')).toBeUndefined();
   });
 });

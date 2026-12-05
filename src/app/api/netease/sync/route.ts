@@ -1,8 +1,11 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { ensureAnonymousSession } from '@/lib/netease/anonymous';
+import { createHandshakeContext } from '@/lib/netease/device';
 import {
   extractCookieField,
   extractMusicU,
+  extractNeteaseUid,
   getNeteaseProxyBase,
   NETEASE_SESSION_COOKIE,
   proxyNeteaseGet,
@@ -78,7 +81,7 @@ export async function POST(request: Request) {
     ? `os=pc; appver=2.9.7; MUSIC_U=${musicU}${csrf ? `; __csrf=${csrf}` : ''}`
     : undefined;
 
-  let uid = body.uid?.trim() || prevSession?.uid || '';
+  let uid = extractNeteaseUid(body.uid) || prevSession?.uid || '';
   let nickname = '';
   let detail: NeteaseUserDetailRaw | null = null;
   let entries: NeteaseRecordEntryRaw[] = [];
@@ -186,10 +189,11 @@ export async function POST(request: Request) {
       }
     } else {
       // Built-in weapi client
-      const ctx =
-        prevSession?.deviceId || prevSession?.clientIp
+      const ctx = musicU
+        ? prevSession?.deviceId || prevSession?.clientIp
           ? { deviceId: prevSession.deviceId, clientIp: prevSession.clientIp }
-          : undefined;
+          : undefined
+        : await ensureAnonymousSession(createHandshakeContext());
 
       if (!uid && (musicU || rawCookie)) {
         const accRes = await weapiPost<{
@@ -230,11 +234,11 @@ export async function POST(request: Request) {
 
       detail = detailRes;
 
-      if (recordRes.code === -460) {
+      if (recordRes.code === -460 || recordRes.code === -462) {
         return NextResponse.json(
           {
-            error:
-              'NetEase upstream requested risk verification (-460). Try QR login or configure NETEASE_API_BASE_URL.',
+            error: `NetEase upstream requested risk verification (NetEase ${recordRes.code}). If syncing by UID, make sure listening rankings are public or paste your MUSIC_U cookie.`,
+            neteaseCode: recordRes.code,
           },
           { status: 403, headers: { 'Cache-Control': 'no-store' } }
         );

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ensureAnonymousSession } from '@/lib/netease/anonymous';
-import { createHandshakeContext, NETEASE_LOGIN_CTX_COOKIE } from '@/lib/netease/device';
+import { createHandshakeContext, NETEASE_QR_CTX_COOKIE } from '@/lib/netease/device';
 import { eapiPost } from '@/lib/netease/eapi';
 import { encodeQrCodeSvgDataUrl } from '@/lib/netease/qrSvg';
 import { getNeteaseProxyBase, proxyNeteaseGet } from '@/lib/netease/serverProxy';
@@ -102,7 +102,7 @@ export async function POST() {
       { key: unikey, qrimg, qrUrl },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
-    response.cookies.set(NETEASE_LOGIN_CTX_COOKIE, sealedCtx, buildCookieOptions(600));
+    response.cookies.set(NETEASE_QR_CTX_COOKIE, sealedCtx, buildCookieOptions(600));
     return response;
   } catch (err) {
     if (err instanceof SessionSecretMissingError) {
