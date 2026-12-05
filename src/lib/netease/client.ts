@@ -5,6 +5,7 @@ import type { NeteaseCountSnapshot } from './history';
 import type { NeteaseLiveSnapshot, NeteaseLoginMethod, NeteaseRankType } from './types';
 
 export interface NeteaseStatusResponse {
+  sessionSecretConfigured?: boolean;
   qrEnabled: boolean;
   proxyConfigured: boolean;
   hasSession: boolean;

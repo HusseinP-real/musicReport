@@ -1,16 +1,18 @@
 import { createCipheriv, createHash } from 'node:crypto';
 import {
   absorbSetCookies,
-  baseDeviceCookies,
   cleanCookieValue,
   cookieHeader,
+  cookiesFromContext,
   randomChineseIp,
+  type NeteaseHandshakeContext,
 } from './device';
+import { extractCookieField, extractMusicU } from './serverProxy';
 
 /**
  * eapi = the desktop / mobile client protocol (interface.music.163.com).
- * Used for QR login: the type-3 QR flow authorises a "PC client" session, which
- * NetEase's risk control treats far more leniently than the web (type-1) flow.
+ * Used for QR login and SMS login: the PC client flow passes a serialized
+ * device `header` JSON string alongside the payload.
  */
 
 const EAPI_KEY = Buffer.from('e82ckenh8dichen8', 'utf8');
@@ -28,20 +30,30 @@ export function encryptEapi(uri: string, data: Record<string, unknown>): string 
 
 /**
  * POST an eapi request. `uri` is the `/api/...` path (e.g. `/api/login/qrcode/unikey`).
- * Returns the parsed body and the MUSIC_U / __csrf the server set, if any.
+ * Returns the parsed body and the MUSIC_U / MUSIC_A / __csrf the server set, if any.
  */
 export async function eapiPost<T>(
   uri: string,
   payload: Record<string, unknown>,
-  opts?: { musicU?: string; csrf?: string }
-): Promise<{ data: T; musicU?: string; csrf?: string }> {
-  const cookies = baseDeviceCookies();
-  if (opts?.musicU) cookies.set('MUSIC_U', cleanCookieValue(opts.musicU));
-  if (opts?.csrf) cookies.set('__csrf', cleanCookieValue(opts.csrf));
+  opts?: { musicU?: string; csrf?: string; ctx?: NeteaseHandshakeContext }
+): Promise<{ data: T; musicU?: string; musicA?: string; csrf?: string }> {
+  const cookies = cookiesFromContext(opts?.ctx, { includeMusicA: !opts?.musicU });
+  if (opts?.musicU) {
+    const cleanU = cleanCookieValue(opts.musicU);
+    if (cleanU) {
+      cookies.set('MUSIC_U', cleanU);
+      cookies.delete('MUSIC_A');
+    }
+  }
+  if (opts?.csrf) {
+    const cleanCsrf = cleanCookieValue(opts.csrf);
+    if (cleanCsrf) cookies.set('__csrf', cleanCsrf);
+  }
 
   const header: Record<string, string> = {
     osver: cookies.get('osver')!,
     deviceId: cookies.get('deviceId')!,
+    sDeviceId: cookies.get('sDeviceId') ?? '',
     os: 'pc',
     appver: cookies.get('appver')!,
     versioncode: '140',
@@ -52,10 +64,20 @@ export async function eapiPost<T>(
     channel: 'netease',
     requestId: `${Date.now()}_${String(Math.floor(Math.random() * 1000)).padStart(4, '0')}`,
   };
-  if (opts?.musicU) header.MUSIC_U = cleanCookieValue(opts.musicU);
+  const activeMusicU = cookies.get('MUSIC_U');
+  const activeMusicA = cookies.get('MUSIC_A');
+  if (activeMusicU) {
+    header.MUSIC_U = activeMusicU;
+  } else if (activeMusicA) {
+    header.MUSIC_A = activeMusicA;
+  }
 
-  const params = encryptEapi(uri, { ...payload, header, e_r: false });
-  const ip = randomChineseIp();
+  const params = encryptEapi(uri, {
+    ...payload,
+    header: JSON.stringify(header),
+    e_r: false,
+  });
+  const ip = opts?.ctx?.clientIp || randomChineseIp();
 
   const res = await fetch(`${EAPI_DOMAIN}/eapi/${uri.replace(/^\/api\//, '')}`, {
     method: 'POST',
@@ -76,5 +98,18 @@ export async function eapiPost<T>(
 
   absorbSetCookies(cookies, res.headers);
   const data = (await res.json()) as T;
-  return { data, musicU: cookies.get('MUSIC_U'), csrf: cookies.get('__csrf') };
+
+  const bodyCookie = (data as { cookie?: string } | null)?.cookie;
+  const musicU = cookies.get('MUSIC_U') || extractMusicU(bodyCookie);
+  const musicA = cookies.get('MUSIC_A') || extractCookieField(bodyCookie, 'MUSIC_A');
+  const csrf = cookies.get('__csrf') || extractCookieField(bodyCookie, '__csrf');
+  const nmtid = cookies.get('NMTID');
+
+  if (opts?.ctx) {
+    if (musicA) opts.ctx.musicA = musicA;
+    if (csrf) opts.ctx.csrf = csrf;
+    if (nmtid) opts.ctx.nmtid = nmtid;
+  }
+
+  return { data, musicU, musicA, csrf };
 }

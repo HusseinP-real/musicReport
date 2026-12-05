@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 /**
  * Shared "device fingerprint" for requests to NetEase. Mirrors what the desktop
@@ -8,6 +8,23 @@ import { randomBytes } from 'node:crypto';
 
 export const NETEASE_PC_APPVER = '3.1.17.204416';
 export const NETEASE_PC_OSVER = 'Microsoft-Windows-10-Professional-build-19045-64bit';
+export const NETEASE_LOGIN_CTX_COOKIE = 'mr_netease_login_ctx';
+
+const ID_XOR_KEY_1 = '3go8&$8*3*3h0k(2)2';
+
+export interface NeteaseHandshakeContext {
+  deviceId: string;
+  sDeviceId: string;
+  ntesNuid: string;
+  wnmcid: string;
+  nmtid: string;
+  clientIp: string;
+  musicA?: string;
+  csrf?: string;
+  qrKey?: string;
+  qrProtocol?: 'eapi' | 'weapi';
+  qrType?: 1 | 3;
+}
 
 /** Mainland China residential/ISP prefixes (first two octets). */
 const CN_IP_PREFIXES: [number, number][] = [
@@ -29,26 +46,85 @@ export function randomChineseIp(): string {
   return `${a}.${b}.${c}.${Math.max(1, d % 255)}`;
 }
 
-/** One device identity per server instance, like a single installed client. */
-const DEVICE_ID = randomBytes(16).toString('hex').toUpperCase();
-const NTES_NUID = randomBytes(16).toString('hex');
-const WNMCID = `${Array.from(randomBytes(6), (x) => String.fromCharCode(97 + (x % 26))).join('')}.${Date.now()}.01.0`;
+function generateWnmcid(): string {
+  const prefix = Array.from(randomBytes(6), (x) => String.fromCharCode(97 + (x % 26))).join('');
+  return `${prefix}.${Date.now()}.01.0`;
+}
 
-export function baseDeviceCookies(): Map<string, string> {
-  return new Map<string, string>([
+function generateSDeviceId(): string {
+  const num = 100_000 + (randomBytes(4).readUInt32BE(0) % 9_000_000);
+  return `unknown-${num}`;
+}
+
+/** Fallback per-instance identity when no sealed handshake context is supplied. */
+const DEVICE_ID = randomBytes(26).toString('hex').toUpperCase();
+const S_DEVICE_ID = generateSDeviceId();
+const NTES_NUID = randomBytes(16).toString('hex');
+const WNMCID = generateWnmcid();
+
+export function createHandshakeContext(): NeteaseHandshakeContext {
+  return {
+    deviceId: randomBytes(26).toString('hex').toUpperCase(),
+    sDeviceId: generateSDeviceId(),
+    ntesNuid: randomBytes(16).toString('hex'),
+    wnmcid: generateWnmcid(),
+    nmtid: `00O${randomBytes(19).toString('hex')}`,
+    clientIp: randomChineseIp(),
+  };
+}
+
+/**
+ * Reconstruct the NetEase device cookie jar from a pinned handshake context
+ * so every step in a QR or SMS login flow presents the exact same device.
+ */
+export function cookiesFromContext(
+  ctx?: Partial<NeteaseHandshakeContext>,
+  opts?: { includeMusicA?: boolean }
+): Map<string, string> {
+  const ntesNuid = ctx?.ntesNuid || NTES_NUID;
+  const wnmcid = ctx?.wnmcid || WNMCID;
+  const nmtid = ctx?.nmtid || `00O${randomBytes(19).toString('hex')}`;
+  const map = new Map<string, string>([
     ['os', 'pc'],
     ['appver', NETEASE_PC_APPVER],
     ['osver', NETEASE_PC_OSVER],
     ['channel', 'netease'],
-    ['deviceId', DEVICE_ID],
+    ['deviceId', ctx?.deviceId || DEVICE_ID],
+    ['sDeviceId', ctx?.sDeviceId || S_DEVICE_ID],
     ['__remember_me', 'true'],
     ['ntes_kaola_ad', '1'],
-    ['_ntes_nuid', NTES_NUID],
-    ['_ntes_nnid', `${NTES_NUID},${Date.now()}`],
-    ['WNMCID', WNMCID],
+    ['_ntes_nuid', ntesNuid],
+    ['_ntes_nnid', `${ntesNuid},${Date.now()}`],
+    ['WNMCID', wnmcid],
     ['WEVNSM', '1.0.0'],
-    ['NMTID', `00O${randomBytes(19).toString('hex')}`],
+    ['NMTID', nmtid],
   ]);
+
+  if (ctx?.csrf) {
+    map.set('__csrf', cleanCookieValue(ctx.csrf));
+  }
+  if (ctx?.musicA && opts?.includeMusicA !== false) {
+    map.set('MUSIC_A', cleanCookieValue(ctx.musicA));
+  }
+
+  return map;
+}
+
+export function baseDeviceCookies(): Map<string, string> {
+  return cookiesFromContext();
+}
+
+/**
+ * NetEase's `cloudmusic.dll` anonymous device ID encoder used by
+ * `/api/register/anonimous` to obtain a valid visitor `MUSIC_A` cookie.
+ */
+export function encodeAnonymousUsername(deviceId: string): string {
+  const xored = Buffer.alloc(deviceId.length);
+  for (let i = 0; i < deviceId.length; i++) {
+    xored[i] = deviceId.charCodeAt(i) ^ ID_XOR_KEY_1.charCodeAt(i % ID_XOR_KEY_1.length);
+  }
+  const md5Base64 = createHash('md5').update(xored).digest('base64');
+  return Buffer.from(`${deviceId} ${md5Base64}`, 'utf8').toString('base64');
 }
 
 export function extractSetCookies(headers: Headers): string[] {

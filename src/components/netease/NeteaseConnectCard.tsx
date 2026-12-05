@@ -101,7 +101,7 @@ export function NeteaseConnectCard() {
       setQrKey(res.key);
       setQrImgUrl(res.qrimg);
       setQrGenerated(true);
-      setQrSecondsLeft(120);
+      setQrSecondsLeft(180);
     } catch (err) {
       setFeedback({
         kind: 'err',
@@ -117,18 +117,25 @@ export function NeteaseConnectCard() {
     fetchNeteaseStatus().then((res) => {
       if (!cancelled) {
         setStatus(res);
+        if (res.sessionSecretConfigured === false) {
+          setFeedback({
+            kind: 'err',
+            text: t.netease.sessionSecretMissingErr,
+          });
+        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t.netease.sessionSecretMissingErr]);
 
   // Auto-generate a real scannable NetEase QR code when opening the QR tab unconnected
   useEffect(() => {
     if (neteaseSnapshot || loginMethod !== 'qr' || qrGenerated || qrLoading) return;
+    if (status?.sessionSecretConfigured === false) return;
     void requestNewQr();
-  }, [neteaseSnapshot, loginMethod, qrGenerated, qrLoading, requestNewQr]);
+  }, [neteaseSnapshot, loginMethod, qrGenerated, qrLoading, requestNewQr, status?.sessionSecretConfigured]);
 
   const runLiveSync = useCallback(
     async (options: {
@@ -168,60 +175,89 @@ export function NeteaseConnectCard() {
     [applyNeteaseSync, t.netease.syncedOkPrefix, t.netease.syncedOkSuffix]
   );
 
+  const qrActive = qrGenerated && qrSecondsLeft > 0;
+
   useEffect(() => {
-    if (!qrGenerated || qrSecondsLeft <= 0) return;
+    if (!qrActive) return;
     const timer = window.setInterval(() => {
       setQrSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [qrGenerated, qrSecondsLeft]);
+  }, [qrActive]);
 
   useEffect(() => {
-    if (neteaseSnapshot || !qrGenerated || !qrKey || qrSecondsLeft <= 0) return;
-    const pollTimer = window.setInterval(() => {
-      void checkNeteaseQr(qrKey)
-        .then((res) => {
-          if (res.authorized) {
-            setSessionReady(true);
-            setQrGenerated(false);
-            setQrKey(null);
-            setQrImgUrl(null);
-            setQrSecondsLeft(0);
-            setQrScanned(false);
-            setQrScannedNickname(null);
-            void runLiveSync({
-              rank: rankType,
-              method: 'qr',
-            });
-          } else if (res.scanned) {
-            setQrScanned(true);
-            if (res.nickname) setQrScannedNickname(res.nickname);
-          } else if (res.code === 800) {
-            setQrSecondsLeft(0);
-            setQrScanned(false);
-          } else if (res.code !== 801) {
-            // Anything else (e.g. 8821 risk verification) means this QR won't
-            // log in. Stop and say so rather than polling silently until expiry.
-            setQrSecondsLeft(0);
-            setQrScanned(false);
-            triggerHaptic('error', { force: true });
-            setFeedback({
-              kind: 'err',
-              text: `${res.message || t.netease.qrRejectedErr} (NetEase ${res.code})`,
-            });
-          }
-        })
-        .catch((err: unknown) => {
-          // Transient network blips: keep polling. Server errors: stop and say why.
-          if (!(err instanceof NeteaseQrCheckError) || !err.fatal) return;
+    if (neteaseSnapshot || !qrActive || !qrKey) return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const tick = async () => {
+      try {
+        const res = await checkNeteaseQr(qrKey);
+        if (cancelled) return;
+
+        if (res.authorized) {
+          setSessionReady(true);
+          setQrGenerated(false);
+          setQrKey(null);
+          setQrImgUrl(null);
+          setQrSecondsLeft(0);
+          setQrScanned(false);
+          setQrScannedNickname(null);
+          void runLiveSync({
+            rank: rankType,
+            method: 'qr',
+          });
+          return;
+        }
+        if (res.scanned) {
+          setQrScanned(true);
+          if (res.nickname) setQrScannedNickname(res.nickname);
+        } else if (res.code === 800) {
+          setQrSecondsLeft(0);
+          setQrScanned(false);
+          return;
+        } else if (res.code !== 801) {
+          // Anything else (e.g. 8821 risk verification) means this QR won't
+          // log in. Stop and say so rather than polling silently until expiry.
+          setQrSecondsLeft(0);
+          setQrScanned(false);
+          triggerHaptic('error', { force: true });
+          setFeedback({
+            kind: 'err',
+            text: `${res.message || t.netease.qrRejectedErr} (NetEase ${res.code})`,
+          });
+          return;
+        }
+      } catch (err: unknown) {
+        if (cancelled) return;
+        // Transient network blips: keep polling. Server errors: stop and say why.
+        if (err instanceof NeteaseQrCheckError && err.fatal) {
           setQrSecondsLeft(0);
           setQrScanned(false);
           triggerHaptic('error', { force: true });
           setFeedback({ kind: 'err', text: err.message });
-        });
+          return;
+        }
+      }
+
+      if (!cancelled) {
+        timer = window.setTimeout(() => {
+          void tick();
+        }, 2000);
+      }
+    };
+
+    timer = window.setTimeout(() => {
+      void tick();
     }, 2000);
-    return () => window.clearInterval(pollTimer);
-  }, [neteaseSnapshot, qrGenerated, qrKey, qrSecondsLeft, rankType, runLiveSync, t.netease.qrRejectedErr]);
+
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [neteaseSnapshot, qrActive, qrKey, rankType, runLiveSync, t.netease.qrRejectedErr]);
 
   useEffect(() => {
     if (smsCooldown <= 0) return;
@@ -288,7 +324,7 @@ export function NeteaseConnectCard() {
       const message = err instanceof Error ? err.message : 'SMS login failed';
       setFeedback({
         kind: 'err',
-        text: /风险|risk|-462|8821/i.test(message) ? `${message} — ${t.netease.smsRiskHint}` : message,
+        text: /风险|risk|-462|8821|10004/i.test(message) ? `${message} — ${t.netease.smsRiskHint}` : message,
       });
       setSyncing(false);
     }

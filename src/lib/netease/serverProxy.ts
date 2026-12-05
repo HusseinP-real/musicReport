@@ -4,6 +4,8 @@ export interface NeteaseSessionCookiePayload {
   uid?: string;
   musicU?: string;
   csrf?: string;
+  deviceId?: string;
+  clientIp?: string;
 }
 
 export function getNeteaseProxyBase(): string | null {

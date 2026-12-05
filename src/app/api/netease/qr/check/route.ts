@@ -1,4 +1,11 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import {
+  createHandshakeContext,
+  NETEASE_LOGIN_CTX_COOKIE,
+  type NeteaseHandshakeContext,
+} from '@/lib/netease/device';
+import { eapiPost } from '@/lib/netease/eapi';
 import {
   extractCookieField,
   extractMusicU,
@@ -7,12 +14,12 @@ import {
   proxyNeteaseGet,
   type NeteaseSessionCookiePayload,
 } from '@/lib/netease/serverProxy';
-import { eapiPost } from '@/lib/netease/eapi';
 import { weapiPost } from '@/lib/netease/weapi';
 import {
   buildCookieOptions,
   sealSessionPayload,
   SessionSecretMissingError,
+  unsealSessionPayload,
 } from '@/lib/server/sessionCookie';
 
 export const runtime = 'nodejs';
@@ -73,13 +80,34 @@ export async function GET(request: Request) {
       return response;
     }
 
-    // Built-in client: poll the type-3 (desktop client) QR via eapi.
-    const { data, musicU, csrf } = await eapiPost<{
-      code?: number;
-      message?: string;
-      nickname?: string;
-    }>('/api/login/qrcode/client/login', { key, type: 3 });
+    const cookieStore = await cookies();
+    const sealedCtx = unsealSessionPayload<NeteaseHandshakeContext>(
+      cookieStore.get(NETEASE_LOGIN_CTX_COOKIE)?.value
+    );
+    const ctx: NeteaseHandshakeContext =
+      sealedCtx && sealedCtx.qrKey === key
+        ? sealedCtx
+        : {
+            ...createHandshakeContext(),
+            qrKey: key,
+            qrProtocol: 'eapi',
+            qrType: 3,
+          };
 
+    const pollRes =
+      ctx.qrProtocol === 'weapi'
+        ? await weapiPost<{ code?: number; message?: string; nickname?: string; cookie?: string }>(
+            'https://music.163.com/weapi/login/qrcode/client/login',
+            { key, type: 1 },
+            { ctx }
+          )
+        : await eapiPost<{ code?: number; message?: string; nickname?: string; cookie?: string }>(
+            '/api/login/qrcode/client/login',
+            { key, type: ctx.qrType ?? 3 },
+            { ctx }
+          );
+
+    const { data, musicU, csrf } = pollRes;
     const code = data.code ?? 800;
     const authorized = code === 803;
 
@@ -92,24 +120,42 @@ export async function GET(request: Request) {
         { status: 502, headers: { 'Cache-Control': 'no-store' } }
       );
     }
-    let uid: string | undefined;
 
+    let uid: string | undefined;
     if (authorized && musicU) {
       try {
-        const acc = await weapiPost<{
+        const acc = await eapiPost<{
           account?: { id?: number | string };
           profile?: { userId?: number | string };
-        }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, csrf });
+        }>('/api/nuser/account/get', {}, { musicU, csrf, ctx });
         const resolvedId = acc.data.account?.id ?? acc.data.profile?.userId;
         if (resolvedId) uid = String(resolvedId);
       } catch {
-        // Fallback: /api/netease/sync will resolve uid from musicU
+        // Fallback to weapi below
+      }
+      if (!uid) {
+        try {
+          const acc = await weapiPost<{
+            account?: { id?: number | string };
+            profile?: { userId?: number | string };
+          }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, csrf, ctx });
+          const resolvedId = acc.data.account?.id ?? acc.data.profile?.userId;
+          if (resolvedId) uid = String(resolvedId);
+        } catch {
+          // Fallback: /api/netease/sync will resolve uid from musicU
+        }
       }
     }
 
     let sessionToken: string | undefined;
     if (authorized && (musicU || csrf || uid)) {
-      const payload: NeteaseSessionCookiePayload = { uid, musicU, csrf };
+      const payload: NeteaseSessionCookiePayload = {
+        uid,
+        musicU,
+        csrf,
+        deviceId: ctx.deviceId,
+        clientIp: ctx.clientIp,
+      };
       sessionToken = sealSessionPayload(payload);
     }
 
@@ -129,6 +175,13 @@ export async function GET(request: Request) {
         NETEASE_SESSION_COOKIE,
         sessionToken,
         buildCookieOptions(30 * 86_400)
+      );
+      response.cookies.set(NETEASE_LOGIN_CTX_COOKIE, '', buildCookieOptions(0));
+    } else if (code === 801 || code === 802) {
+      response.cookies.set(
+        NETEASE_LOGIN_CTX_COOKIE,
+        sealSessionPayload(ctx),
+        buildCookieOptions(600)
       );
     }
 

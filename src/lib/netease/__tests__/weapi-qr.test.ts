@@ -1,5 +1,11 @@
-import { createDecipheriv } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { createDecipheriv, createHash } from 'node:crypto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cookiesFromContext,
+  createHandshakeContext,
+  encodeAnonymousUsername,
+} from '@/lib/netease/device';
+import { eapiPost, encryptEapi } from '@/lib/netease/eapi';
 import {
   computeReedSolomonEc,
   encodeQrCodeMatrix,
@@ -9,6 +15,17 @@ import { encryptWeapi } from '@/lib/netease/weapi';
 
 const WEAPI_IV = Buffer.from('0102030405060708', 'utf8');
 const WEAPI_PRESET_KEY = Buffer.from('0CoJUm6Qyw8W8jud', 'utf8');
+const EAPI_KEY = Buffer.from('e82ckenh8dichen8', 'utf8');
+
+function decryptEapiParams(hexCipher: string): { uri: string; payload: Record<string, unknown>; md5: string } {
+  const decipher = createDecipheriv('aes-128-ecb', EAPI_KEY, null);
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(hexCipher, 'hex')),
+    decipher.final(),
+  ]).toString('utf8');
+  const [uri, jsonText, md5] = decrypted.split('-36cd479b6b5-');
+  return { uri, payload: JSON.parse(jsonText) as Record<string, unknown>, md5 };
+}
 
 function decryptAesCbcBase64(cipherBase64: string, keyBuf: Buffer): string {
   const decipher = createDecipheriv('aes-128-cbc', keyBuf, WEAPI_IV);
@@ -68,5 +85,77 @@ describe('ISO/IEC 18004 QR Code encoder', () => {
     const svgDataUrl = encodeQrCodeSvgDataUrl(loginUrl);
     expect(svgDataUrl).toMatch(/^data:image\/svg\+xml;utf8,/);
     expect(decodeURIComponent(svgDataUrl)).toContain('viewBox="0 0 41 41"');
+  });
+});
+
+describe('NetEase eapi & device handshake context', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('encryptEapi encodes uri, JSON payload, and md5 signature cleanly', () => {
+    const uri = '/api/login/qrcode/unikey';
+    const data = { type: 3, header: JSON.stringify({ os: 'pc', deviceId: 'ABC' }), e_r: false };
+    const hex = encryptEapi(uri, data);
+    const decoded = decryptEapiParams(hex);
+
+    expect(decoded.uri).toBe(uri);
+    expect(decoded.payload).toEqual(data);
+    const expectedMd5 = createHash('md5')
+      .update(`nobody${uri}use${JSON.stringify(data)}md5forencrypt`)
+      .digest('hex');
+    expect(decoded.md5).toBe(expectedMd5);
+  });
+
+  it('eapiPost serializes header as a JSON string inside the encrypted payload', async () => {
+    const ctx = createHandshakeContext();
+    ctx.musicA = 'anon_token_123';
+
+    let capturedParams = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const bodyStr = String(init?.body ?? '');
+      capturedParams = new URLSearchParams(bodyStr).get('params') ?? '';
+      return new Response(JSON.stringify({ code: 200, unikey: 'u-1' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    await eapiPost('/api/login/qrcode/unikey', { type: 3 }, { ctx });
+
+    expect(capturedParams).not.toBe('');
+    const decoded = decryptEapiParams(capturedParams);
+    expect(typeof decoded.payload.header).toBe('string');
+    const parsedHeader = JSON.parse(decoded.payload.header as string) as Record<string, string>;
+    expect(parsedHeader.deviceId).toBe(ctx.deviceId);
+    expect(parsedHeader.sDeviceId).toBe(ctx.sDeviceId);
+    expect(parsedHeader.MUSIC_A).toBe('anon_token_123');
+  });
+
+  it('encodeAnonymousUsername produces Base64("<deviceId> <md5Base64>")', () => {
+    const deviceId = '0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123';
+    const encoded = encodeAnonymousUsername(deviceId);
+    const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+    const [idPart, md5Part] = decoded.split(' ');
+    expect(idPart).toBe(deviceId);
+    expect(md5Part).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+  });
+
+  it('cookiesFromContext preserves deviceId, NMTID, and MUSIC_A across calls', () => {
+    const ctx = createHandshakeContext();
+    ctx.musicA = 'visitor_music_a';
+    ctx.csrf = 'csrf_abc';
+
+    const first = cookiesFromContext(ctx);
+    const second = cookiesFromContext(ctx);
+    expect(first.get('deviceId')).toBe(second.get('deviceId'));
+    expect(first.get('sDeviceId')).toBe(second.get('sDeviceId'));
+    expect(first.get('NMTID')).toBe(second.get('NMTID'));
+    expect(first.get('MUSIC_A')).toBe('visitor_music_a');
+    expect(second.get('MUSIC_A')).toBe('visitor_music_a');
+    expect(second.get('__csrf')).toBe('csrf_abc');
+
+    const withoutAnon = cookiesFromContext(ctx, { includeMusicA: false });
+    expect(withoutAnon.has('MUSIC_A')).toBe(false);
   });
 });

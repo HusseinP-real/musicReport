@@ -345,6 +345,7 @@ export interface Dictionary {
     qrRejectedErr: string;
     smsRiskHint: string;
     codeSentNotice: string;
+    sessionSecretMissingErr: string;
     uidLabel: string;
     uidPlaceholder: string;
     uidHint: string;
@@ -749,7 +750,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       phoneInvalidErr: '请输入有效的手机号码（至少 6 位数字）。',
       qrRejectedErr: '网易云拒绝了这次扫码登录，请刷新二维码重试',
       smsRiskHint: '网易云对验证码登录做了风控，建议改用扫码登录。',
-      codeSentNotice: '界面演示：验证码倒计时已启动，后端短信接口接入后即可真实发送。',
+      codeSentNotice: '验证码已发送至手机，请输入收到的短信验证码。',
+      sessionSecretMissingErr: '服务端缺少 SESSION_COOKIE_SECRET 配置，暂时无法保存网易云登录会话。',
       uidLabel: '网易云用户 UID',
       uidPlaceholder: '例如 32953014（个人主页 URL 中的 id 参数）',
       uidHint: '若账号已开启「听歌排行公开」，仅填 UID 即可免密读取周榜 / 总榜 Top 100。',
@@ -1158,7 +1160,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       phoneInvalidErr: 'Please enter a valid phone number (at least 6 digits).',
       qrRejectedErr: 'NetEase rejected this QR login. Refresh the code and try again',
       smsRiskHint: 'NetEase risk control blocked SMS login. Try QR login instead.',
-      codeSentNotice: 'UI Demo: Resend timer started. Real SMS delivery will activate once the backend route is wired.',
+      codeSentNotice: 'Verification code sent — enter the SMS code to sign in.',
+      sessionSecretMissingErr: 'Server is missing SESSION_COOKIE_SECRET and cannot persist NetEase sessions.',
       uidLabel: 'NetEase User UID',
       uidPlaceholder: 'e.g. 32953014 (the id param from your profile URL)',
       uidHint: 'If your listening rankings are public, UID alone can fetch weekly and all-time Top 100 without a password.',

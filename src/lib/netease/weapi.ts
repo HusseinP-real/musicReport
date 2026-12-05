@@ -1,11 +1,13 @@
 import { constants, createCipheriv, publicEncrypt, randomBytes } from 'node:crypto';
 import {
   absorbSetCookies,
-  baseDeviceCookies,
   cleanCookieValue,
   cookieHeader,
+  cookiesFromContext,
   randomChineseIp,
+  type NeteaseHandshakeContext,
 } from './device';
+import { extractCookieField, extractMusicU } from './serverProxy';
 
 const WEAPI_IV = Buffer.from('0102030405060708', 'utf8');
 const WEAPI_PRESET_KEY = Buffer.from('0CoJUm6Qyw8W8jud', 'utf8');
@@ -23,7 +25,7 @@ const WEAPI_PUBLIC_KEY = [
 const DESKTOP_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
-const ESSENTIAL_COOKIE_KEYS = ['os', 'appver', 'MUSIC_U', '__csrf', 'MUSIC_A_T'] as const;
+const ESSENTIAL_COOKIE_KEYS = ['os', 'appver', 'MUSIC_U', '__csrf', 'MUSIC_A_T', 'MUSIC_A'] as const;
 
 function generateSecretKey(): string {
   const bytes = randomBytes(16);
@@ -80,9 +82,14 @@ function parseCookiePairs(cookieString: string): Map<string, string> {
 export async function weapiPost<T>(
   url: string,
   payload: Record<string, unknown>,
-  opts?: { musicU?: string; csrf?: string; rawCookie?: string }
-): Promise<{ data: T; musicU?: string; csrf?: string; mergedCookie: string }> {
-  const cookieMap = baseDeviceCookies();
+  opts?: {
+    musicU?: string;
+    csrf?: string;
+    rawCookie?: string;
+    ctx?: Partial<NeteaseHandshakeContext>;
+  }
+): Promise<{ data: T; musicU?: string; musicA?: string; csrf?: string; mergedCookie: string }> {
+  const cookieMap = cookiesFromContext(opts?.ctx, { includeMusicA: !opts?.musicU });
 
   if (opts?.rawCookie) {
     for (const [k, v] of parseCookiePairs(opts.rawCookie)) {
@@ -91,7 +98,13 @@ export async function weapiPost<T>(
   }
   if (opts?.musicU) {
     const clean = cleanCookieValue(opts.musicU);
-    if (clean) cookieMap.set('MUSIC_U', clean);
+    if (clean) {
+      cookieMap.set('MUSIC_U', clean);
+      cookieMap.delete('MUSIC_A');
+    }
+  }
+  if (cookieMap.get('MUSIC_U')) {
+    cookieMap.delete('MUSIC_A');
   }
   if (opts?.csrf) {
     const clean = cleanCookieValue(opts.csrf);
@@ -110,7 +123,7 @@ export async function weapiPost<T>(
 
   const { params, encSecKey } = encryptWeapi(bodyPayload);
   const requestCookieHeader = cookieHeader(cookieMap);
-  const ip = randomChineseIp();
+  const ip = opts?.ctx?.clientIp || randomChineseIp();
 
   const res = await fetch(targetUrl, {
     method: 'POST',
@@ -135,11 +148,21 @@ export async function weapiPost<T>(
   absorbSetCookies(cookieMap, res.headers);
 
   const data = (await res.json()) as T;
-  const musicU = cookieMap.get('MUSIC_U');
-  const csrf = cookieMap.get('__csrf');
+  const bodyCookie = (data as { cookie?: string } | null)?.cookie;
+  const musicU = cookieMap.get('MUSIC_U') || extractMusicU(bodyCookie);
+  const musicA = cookieMap.get('MUSIC_A') || extractCookieField(bodyCookie, 'MUSIC_A');
+  const csrf = cookieMap.get('__csrf') || extractCookieField(bodyCookie, '__csrf');
+  const nmtid = cookieMap.get('NMTID');
+
+  if (opts?.ctx) {
+    if (musicA) opts.ctx.musicA = musicA;
+    if (csrf) opts.ctx.csrf = csrf;
+    if (nmtid) opts.ctx.nmtid = nmtid;
+  }
 
   const compactParts: string[] = [];
   for (const key of ESSENTIAL_COOKIE_KEYS) {
+    if (key === 'MUSIC_A' && musicU) continue;
     const val = cookieMap.get(key);
     if (val) compactParts.push(`${key}=${val}`);
   }
@@ -147,6 +170,7 @@ export async function weapiPost<T>(
   return {
     data,
     musicU,
+    musicA,
     csrf,
     mergedCookie: compactParts.join('; '),
   };

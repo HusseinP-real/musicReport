@@ -186,11 +186,16 @@ export async function POST(request: Request) {
       }
     } else {
       // Built-in weapi client
+      const ctx =
+        prevSession?.deviceId || prevSession?.clientIp
+          ? { deviceId: prevSession.deviceId, clientIp: prevSession.clientIp }
+          : undefined;
+
       if (!uid && (musicU || rawCookie)) {
         const accRes = await weapiPost<{
           account?: { id?: number | string };
           profile?: { userId?: number | string; nickname?: string };
-        }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, csrf });
+        }>('https://music.163.com/weapi/nuser/account/get', {}, { musicU, csrf, ctx });
         const resolvedId = accRes.data.account?.id ?? accRes.data.profile?.userId;
         if (resolvedId) uid = String(resolvedId);
         nickname = accRes.data.profile?.nickname ?? '';
@@ -207,7 +212,7 @@ export async function POST(request: Request) {
         weapiPost<RecordApiPayload>(
           'https://music.163.com/weapi/v1/play/record',
           { uid: String(uid), type: typeNum, limit: 1000, offset: 0, total: true },
-          { musicU, csrf }
+          { musicU, csrf, ctx }
         ).then((r) => r.data);
 
       const primaryType: 0 | 1 = effectiveRankType === 'week' ? 1 : 0;
@@ -215,7 +220,7 @@ export async function POST(request: Request) {
         weapiPost<NeteaseUserDetailRaw>(
           `https://music.163.com/weapi/v1/user/detail/${encodeURIComponent(uid)}`,
           {},
-          { musicU, csrf }
+          { musicU, csrf, ctx }
         )
           .then((r) => r.data)
           .catch(() => null),
@@ -275,7 +280,7 @@ export async function POST(request: Request) {
         const plListRes = await weapiPost<{ playlist?: { id?: number | string }[] }>(
           'https://music.163.com/weapi/user/playlist',
           { uid: String(uid), limit: 5, offset: 0 },
-          { musicU, csrf }
+          { musicU, csrf, ctx }
         )
           .then((r) => r.data)
           .catch(() => null);
@@ -285,7 +290,7 @@ export async function POST(request: Request) {
           const plDetailRes = await weapiPost<{ playlist?: { tracks?: NeteaseSongRaw[] } }>(
             'https://music.163.com/weapi/v6/playlist/detail',
             { id: String(firstPlaylistId), n: 100, s: 0 },
-            { musicU, csrf }
+            { musicU, csrf, ctx }
           )
             .then((r) => r.data)
             .catch(() => null);
@@ -314,7 +319,13 @@ export async function POST(request: Request) {
     // (e.g. SESSION_COOKIE_SECRET missing): return it, just without a cookie.
     let sealedSession: string | null = null;
     try {
-      sealedSession = sealSessionPayload<NeteaseSessionCookiePayload>({ uid, musicU, csrf });
+      sealedSession = sealSessionPayload<NeteaseSessionCookiePayload>({
+        uid,
+        musicU,
+        csrf,
+        deviceId: prevSession?.deviceId,
+        clientIp: prevSession?.clientIp,
+      });
     } catch (sealErr) {
       console.error('[netease/sync] could not seal session cookie:', sealErr);
     }

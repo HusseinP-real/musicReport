@@ -9,6 +9,7 @@ import { sealSessionPayload, unsealSessionPayload } from '@/lib/server/sessionCo
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const preferredRegion = 'hkg1';
 
 export async function GET() {
   const cookieStore = await cookies();
