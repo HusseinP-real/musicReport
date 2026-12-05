@@ -41,6 +41,13 @@ export async function createNeteaseQr(): Promise<{ key: string; qrimg: string; q
   return { key: data.key, qrimg: data.qrimg, qrUrl: data.qrUrl };
 }
 
+export class NeteaseQrCheckError extends Error {
+  constructor(message: string, readonly fatal: boolean) {
+    super(message);
+    this.name = 'NeteaseQrCheckError';
+  }
+}
+
 export async function checkNeteaseQr(key: string): Promise<{
   code: number;
   authorized: boolean;
@@ -62,7 +69,11 @@ export async function checkNeteaseQr(key: string): Promise<{
     error?: string;
   };
   if (!res.ok) {
-    throw new Error(data.error || `Failed to check NetEase QR (${res.status})`);
+    throw new NeteaseQrCheckError(
+      data.error || `Failed to check NetEase QR (${res.status})`,
+      // A server-side configuration problem won't fix itself by polling again.
+      res.status === 503 || res.status === 500
+    );
   }
   return {
     code: data.code ?? 800,

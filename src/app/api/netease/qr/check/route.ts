@@ -8,7 +8,11 @@ import {
   type NeteaseSessionCookiePayload,
 } from '@/lib/netease/serverProxy';
 import { weapiPost } from '@/lib/netease/weapi';
-import { buildCookieOptions, sealSessionPayload } from '@/lib/server/sessionCookie';
+import {
+  buildCookieOptions,
+  sealSessionPayload,
+  SessionSecretMissingError,
+} from '@/lib/server/sessionCookie';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -120,6 +124,14 @@ export async function GET(request: Request) {
 
     return response;
   } catch (err) {
+    if (err instanceof SessionSecretMissingError) {
+      // The scan succeeded but the server cannot store the session. Report it
+      // explicitly so the client stops polling instead of failing silently.
+      return NextResponse.json(
+        { error: err.message, code: 'session_secret_missing' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'QR status check failed' },
       { status: 502, headers: { 'Cache-Control': 'no-store' } }

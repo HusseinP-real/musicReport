@@ -32,6 +32,7 @@ import { getServiceTone } from '@/design/palette';
 import { triggerHaptic } from '@/lib/haptics';
 import {
   checkNeteaseQr,
+  NeteaseQrCheckError,
   createNeteaseQr,
   fetchNeteaseStatus,
   loginNeteaseSms,
@@ -200,7 +201,14 @@ export function NeteaseConnectCard() {
             setQrScanned(false);
           }
         })
-        .catch(() => undefined);
+        .catch((err: unknown) => {
+          // Transient network blips: keep polling. Server errors: stop and say why.
+          if (!(err instanceof NeteaseQrCheckError) || !err.fatal) return;
+          setQrSecondsLeft(0);
+          setQrScanned(false);
+          triggerHaptic('error', { force: true });
+          setFeedback({ kind: 'err', text: err.message });
+        });
     }, 2000);
     return () => window.clearInterval(pollTimer);
   }, [neteaseSnapshot, qrGenerated, qrKey, qrSecondsLeft, rankType, runLiveSync]);

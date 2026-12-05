@@ -308,22 +308,23 @@ export async function POST(request: Request) {
       { rankType: effectiveRankType, loginMethod }
     );
 
-    const sealedSession = sealSessionPayload<NeteaseSessionCookiePayload>({
-      uid,
-      musicU,
-      csrf,
-    });
+    // Never throw away fetched data because the session can't be persisted
+    // (e.g. SESSION_COOKIE_SECRET missing): return it, just without a cookie.
+    let sealedSession: string | null = null;
+    try {
+      sealedSession = sealSessionPayload<NeteaseSessionCookiePayload>({ uid, musicU, csrf });
+    } catch (sealErr) {
+      console.error('[netease/sync] could not seal session cookie:', sealErr);
+    }
 
     const response = NextResponse.json(
-      { snapshot, counts, artwork },
+      { snapshot, counts, artwork, sessionPersisted: Boolean(sealedSession) },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
 
-    response.cookies.set(
-      NETEASE_SESSION_COOKIE,
-      sealedSession,
-      buildCookieOptions(30 * 86_400)
-    );
+    if (sealedSession) {
+      response.cookies.set(NETEASE_SESSION_COOKIE, sealedSession, buildCookieOptions(30 * 86_400));
+    }
 
     return response;
   } catch (err) {

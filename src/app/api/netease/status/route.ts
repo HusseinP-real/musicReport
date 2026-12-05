@@ -5,7 +5,7 @@ import {
   NETEASE_SESSION_COOKIE,
   type NeteaseSessionCookiePayload,
 } from '@/lib/netease/serverProxy';
-import { unsealSessionPayload } from '@/lib/server/sessionCookie';
+import { sealSessionPayload, unsealSessionPayload } from '@/lib/server/sessionCookie';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,8 +16,16 @@ export async function GET() {
     cookieStore.get(NETEASE_SESSION_COOKIE)?.value
   );
 
+  let sessionSecretConfigured = true;
+  try {
+    sealSessionPayload({ probe: true });
+  } catch {
+    sessionSecretConfigured = false;
+  }
+
   return NextResponse.json(
     {
+      sessionSecretConfigured,
       qrEnabled: true,
       proxyConfigured: Boolean(getNeteaseProxyBase()),
       hasSession: Boolean(session?.uid || session?.musicU),
