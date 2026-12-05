@@ -34,7 +34,6 @@ import {
   syncSpotifyLive,
   type SpotifyStatusResponse,
 } from '@/lib/spotify/client';
-import { buildSpotifyPreviewSnapshot } from '@/lib/spotify/preview';
 import type { SpotifyTimeRange } from '@/lib/spotify/types';
 
 const TIME_RANGES: SpotifyTimeRange[] = ['short_term', 'medium_term', 'long_term'];
@@ -47,7 +46,6 @@ export function SpotifyConnectCard() {
   const { dark, activeSeed, customFocusLabel, focusDynamicEntity } = useYoinTheme();
   const {
     spotifySnapshot,
-    saveSpotifySnapshot,
     applySpotifySync,
     disconnectSpotify,
     hydrated,
@@ -177,19 +175,9 @@ export function SpotifyConnectCard() {
       return;
     }
 
-    if (spotifySnapshot?.isPreview) {
-      saveSpotifySnapshot(buildSpotifyPreviewSnapshot(activeRange));
-      triggerHaptic('success', { force: true });
-      setFeedback({ kind: 'ok', text: t.spotify.previewSyncedToast });
-      return;
-    }
-
-    if (status?.configured) {
-      startSignIn();
-      return;
-    }
-
-    setFeedback({ kind: 'info', text: t.spotify.uiPendingNotice });
+    // Always hand off to the server: it starts OAuth, or bounces back with a
+    // readable error (e.g. not_configured) instead of the button doing nothing.
+    startSignIn();
   };
 
   const startSignIn = () => {
@@ -198,14 +186,8 @@ export function SpotifyConnectCard() {
     window.location.href = `/api/spotify/login?timeRange=${encodeURIComponent(activeRange)}`;
   };
 
-  /** Preview mode, manual token and env setup are for building the app, not for testers. */
+  /** Manual token and env setup are for building the app, not for testers. */
   const showDevTools = !status?.configured || process.env.NODE_ENV !== 'production';
-
-  const handlePreview = () => {
-    triggerHaptic('success', { force: true });
-    saveSpotifySnapshot(buildSpotifyPreviewSnapshot(selectedRange));
-    setFeedback({ kind: 'ok', text: t.spotify.previewSyncedToast });
-  };
 
   const handleDisconnect = async () => {
     triggerHaptic('heavy');
@@ -218,10 +200,6 @@ export function SpotifyConnectCard() {
   const handleRangeChange = (range: SpotifyTimeRange) => {
     triggerHaptic('selection');
     setSelectedRange(range);
-    if (spotifySnapshot?.isPreview) {
-      saveSpotifySnapshot(buildSpotifyPreviewSnapshot(range));
-      return;
-    }
     if (spotifySnapshot && (status?.hasSession || hasManualToken)) {
       void runLiveSync(range, hasManualToken ? manualToken.trim() : undefined);
     }
@@ -236,17 +214,15 @@ export function SpotifyConnectCard() {
       })
     : null;
 
-  const badgeLabel = spotifySnapshot?.isPreview
-    ? t.spotify.previewBadge
-    : spotifySnapshot
-      ? t.spotify.connectedBadge
-      : hasManualToken
-        ? t.spotify.readyBadge
-        : status?.hasSession
-          ? t.spotify.sessionReadyBadge
-          : status?.configured
-            ? t.spotify.readyBadge
-            : t.spotify.notConfiguredBadge;
+  const badgeLabel = spotifySnapshot
+    ? t.spotify.connectedBadge
+    : hasManualToken
+      ? t.spotify.readyBadge
+      : status?.hasSession
+        ? t.spotify.sessionReadyBadge
+        : status?.configured
+          ? t.spotify.readyBadge
+          : t.spotify.notConfiguredBadge;
 
   const badgeHighlighted = Boolean(
     spotifySnapshot || hasManualToken || status?.hasSession || status?.configured
@@ -351,22 +327,7 @@ export function SpotifyConnectCard() {
             </span>
           </motion.button>
 
-          {!spotifySnapshot && showDevTools ? (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              transition={YoinMotion.expressiveFastSpatial}
-              onClick={handlePreview}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
-              style={{
-                background: tone.container,
-                color: tone.onContainer,
-              }}
-            >
-              <Sparkle size={16} />
-              <span>{t.spotify.previewBtn}</span>
-            </motion.button>
-          ) : spotifySnapshot ? (
+          {spotifySnapshot ? (
             <button
               type="button"
               onClick={handleDisconnect}
@@ -457,7 +418,7 @@ export function SpotifyConnectCard() {
               {t.spotify.signInAgainBtn}
             </button>
           ) : null}
-          {feedback.kind === 'ok' && !spotifySnapshot?.isPreview ? (
+          {feedback.kind === 'ok' ? (
             <Link
               href="/"
               onClick={() => triggerHaptic('medium')}

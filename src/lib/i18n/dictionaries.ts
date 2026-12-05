@@ -262,13 +262,11 @@ export interface Dictionary {
     cardTitle: string;
     cardSubtitle: string;
     connectedBadge: string;
-    previewBadge: string;
     readyBadge: string;
     notConfiguredBadge: string;
     connectBtn: string;
     connectingBtn: string;
     syncNowBtn: string;
-    previewBtn: string;
     disconnectBtn: string;
     accountPrefix: string;
     planPremium: string;
@@ -284,7 +282,6 @@ export interface Dictionary {
       long_term: string;
     };
     apiScopeNote: string;
-    uiPendingNotice: string;
     topShelfTitle: string;
     topShelfHint: string;
     overviewShelfTitle: string;
@@ -294,7 +291,6 @@ export interface Dictionary {
     setupSteps: string[];
     manualTokenToggle: string;
     manualTokenPlaceholder: string;
-    previewSyncedToast: string;
     syncedOkPrefix: string;
     syncedOkSuffix: string;
     sessionReadyBadge: string;
@@ -666,13 +662,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       cardTitle: 'Spotify',
       cardSubtitle: '用 Spotify 账号登录，同步最近播放、Top 单曲 / 艺人与流派。只读权限，数据只存在你的浏览器里。',
       connectedBadge: '已连接',
-      previewBadge: '界面预览态',
       readyBadge: 'Token 已就绪',
-      notConfiguredBadge: '待接入 OAuth',
+      notConfiguredBadge: '待配置凭据',
       connectBtn: '使用 Spotify 授权登录',
       connectingBtn: '正在跳转授权...',
       syncNowBtn: '立即同步',
-      previewBtn: '预览登录态',
       disconnectBtn: '断开连接',
       accountPrefix: '当前账号',
       planPremium: 'Premium',
@@ -689,8 +683,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       apiScopeNote:
         'Spotify 每次只开放最近 50 首播放记录。保持连接后，每次打开本站都会自动补上新的播放，记录会越攒越完整。想要多年的完整历史，可在 Spotify 隐私设置申请「Extended streaming history」，再从下方导入 JSON。',
-      uiPendingNotice:
-        'Spotify OAuth 接口即将接入，当前可点击「预览登录态」查看完整交互界面，或在下方提前配置凭据。',
       topShelfTitle: 'Spotify 近期常听排行 (Top Tracks)',
       topShelfHint: '点击任意封面，立即抽取底色驱动全站 SPEC_2025 主题',
       overviewShelfTitle: 'Spotify 近期常听',
@@ -704,7 +696,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       ],
       manualTokenToggle: '或手动粘贴 Spotify Access Token 测试',
       manualTokenPlaceholder: '粘贴 Bearer Access Token (BQD...)...',
-      previewSyncedToast: '已载入 Spotify 登录态界面预览（可切换时间窗或点击封面换肤）',
       syncedOkPrefix: '已同步 Spotify 实时数据（新增',
       syncedOkSuffix: '条播放记录至浏览器本地）',
       sessionReadyBadge: '已登录',
@@ -1080,13 +1071,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       cardTitle: 'Spotify',
       cardSubtitle: 'Sign in with Spotify to sync recent plays, top tracks & artists and genres. Read-only, and your data stays in this browser.',
       connectedBadge: 'Connected',
-      previewBadge: 'UI Preview',
       readyBadge: 'Token Ready',
-      notConfiguredBadge: 'OAuth Pending',
+      notConfiguredBadge: 'Setup Required',
       connectBtn: 'Sign in with Spotify',
       connectingBtn: 'Redirecting to Spotify...',
       syncNowBtn: 'Sync Now',
-      previewBtn: 'Preview UI',
       disconnectBtn: 'Disconnect',
       accountPrefix: 'Account',
       planPremium: 'Premium',
@@ -1103,8 +1092,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       apiScopeNote:
         'Spotify only exposes your last 50 plays at a time. Stay connected and every visit tops up new plays automatically, so your history keeps growing. For years of full history, request "Extended streaming history" in Spotify\'s privacy settings and import the JSON below.',
-      uiPendingNotice:
-        'Spotify OAuth backend is coming next — tap "Preview UI" to explore the connected interface, or pre-fill credentials below.',
       topShelfTitle: 'Spotify Top Tracks',
       topShelfHint: 'Tap any artwork to apply its color to the global SPEC_2025 Expressive theme',
       overviewShelfTitle: 'Spotify Top Tracks',
@@ -1118,7 +1105,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       ],
       manualTokenToggle: 'Or paste a Spotify Access Token manually to test',
       manualTokenPlaceholder: 'Paste Bearer Access Token (BQD...)...',
-      previewSyncedToast: 'Loaded Spotify connected UI preview (try switching windows or tapping covers)',
       syncedOkPrefix: 'Synced Spotify live data (added',
       syncedOkSuffix: 'plays to browser vault)',
       sessionReadyBadge: 'Signed in',
