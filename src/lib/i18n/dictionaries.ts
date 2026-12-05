@@ -346,6 +346,8 @@ export interface Dictionary {
     resendCodeSuffix: string;
     phoneLoginBtn: string;
     phoneInvalidErr: string;
+    qrRejectedErr: string;
+    smsRiskHint: string;
     codeSentNotice: string;
     uidLabel: string;
     uidPlaceholder: string;
@@ -754,6 +756,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       resendCodeSuffix: 's 后重发',
       phoneLoginBtn: '登录并连接',
       phoneInvalidErr: '请输入有效的手机号码（至少 6 位数字）。',
+      qrRejectedErr: '网易云拒绝了这次扫码登录，请刷新二维码重试',
+      smsRiskHint: '网易云对验证码登录做了风控，建议改用扫码登录。',
       codeSentNotice: '界面演示：验证码倒计时已启动，后端短信接口接入后即可真实发送。',
       uidLabel: '网易云用户 UID',
       uidPlaceholder: '例如 32953014（个人主页 URL 中的 id 参数）',
@@ -1166,6 +1170,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       resendCodeSuffix: 's resend',
       phoneLoginBtn: 'Sign in & Connect',
       phoneInvalidErr: 'Please enter a valid phone number (at least 6 digits).',
+      qrRejectedErr: 'NetEase rejected this QR login. Refresh the code and try again',
+      smsRiskHint: 'NetEase risk control blocked SMS login. Try QR login instead.',
       codeSentNotice: 'UI Demo: Resend timer started. Real SMS delivery will activate once the backend route is wired.',
       uidLabel: 'NetEase User UID',
       uidPlaceholder: 'e.g. 32953014 (the id param from your profile URL)',

@@ -199,6 +199,16 @@ export function NeteaseConnectCard() {
           } else if (res.code === 800) {
             setQrSecondsLeft(0);
             setQrScanned(false);
+          } else if (res.code !== 801) {
+            // Anything else (e.g. 8821 risk verification) means this QR won't
+            // log in. Stop and say so rather than polling silently until expiry.
+            setQrSecondsLeft(0);
+            setQrScanned(false);
+            triggerHaptic('error', { force: true });
+            setFeedback({
+              kind: 'err',
+              text: `${res.message || t.netease.qrRejectedErr} (NetEase ${res.code})`,
+            });
           }
         })
         .catch((err: unknown) => {
@@ -211,7 +221,7 @@ export function NeteaseConnectCard() {
         });
     }, 2000);
     return () => window.clearInterval(pollTimer);
-  }, [neteaseSnapshot, qrGenerated, qrKey, qrSecondsLeft, rankType, runLiveSync]);
+  }, [neteaseSnapshot, qrGenerated, qrKey, qrSecondsLeft, rankType, runLiveSync, t.netease.qrRejectedErr]);
 
   useEffect(() => {
     if (smsCooldown <= 0) return;
@@ -275,9 +285,10 @@ export function NeteaseConnectCard() {
       });
     } catch (err) {
       triggerHaptic('error', { force: true });
+      const message = err instanceof Error ? err.message : 'SMS login failed';
       setFeedback({
         kind: 'err',
-        text: err instanceof Error ? err.message : 'SMS login failed',
+        text: /风险|risk|-462|8821/i.test(message) ? `${message} — ${t.netease.smsRiskHint}` : message,
       });
       setSyncing(false);
     }

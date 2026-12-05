@@ -71,8 +71,9 @@ export async function checkNeteaseQr(key: string): Promise<{
   if (!res.ok) {
     throw new NeteaseQrCheckError(
       data.error || `Failed to check NetEase QR (${res.status})`,
-      // A server-side configuration problem won't fix itself by polling again.
-      res.status === 503 || res.status === 500
+      // Errors the server labelled (config problems, missing login cookie) won't
+      // fix themselves by polling again; unlabelled ones may be transient.
+      typeof (data as { code?: unknown }).code === 'string'
     );
   }
   return {

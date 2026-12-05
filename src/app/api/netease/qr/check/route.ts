@@ -7,6 +7,7 @@ import {
   proxyNeteaseGet,
   type NeteaseSessionCookiePayload,
 } from '@/lib/netease/serverProxy';
+import { eapiPost } from '@/lib/netease/eapi';
 import { weapiPost } from '@/lib/netease/weapi';
 import {
   buildCookieOptions,
@@ -16,6 +17,8 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Run next to NetEase: Vercel's default US region is a frequent risk-control trigger.
+export const preferredRegion = 'hkg1';
 
 export async function GET(request: Request) {
   const key = new URL(request.url).searchParams.get('key')?.trim();
@@ -70,18 +73,25 @@ export async function GET(request: Request) {
       return response;
     }
 
-    // Built-in weapi QR polling
-    const { data, musicU, csrf } = await weapiPost<{
+    // Built-in client: poll the type-3 (desktop client) QR via eapi.
+    const { data, musicU, csrf } = await eapiPost<{
       code?: number;
       message?: string;
       nickname?: string;
-    }>('https://music.163.com/weapi/login/qrcode/client/login', {
-      key,
-      type: 1,
-    });
+    }>('/api/login/qrcode/client/login', { key, type: 3 });
 
     const code = data.code ?? 800;
     const authorized = code === 803;
+
+    if (authorized && !musicU) {
+      return NextResponse.json(
+        {
+          error: 'NetEase confirmed the scan but returned no login cookie. Please try again.',
+          code: 'netease_no_cookie',
+        },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
     let uid: string | undefined;
 
     if (authorized && musicU) {

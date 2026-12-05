@@ -10,6 +10,8 @@ import { ARTWORK_LOOKUP_BATCH_SIZE, artworkKey, type ArtworkPatch } from '@/lib/
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Run next to NetEase: Vercel's default US region is a frequent risk-control trigger.
+export const preferredRegion = 'hkg1';
 
 /** Per-request caps keep each call short and polite to upstream search APIs. */
 const ARTWORK_LOOKUP_MAX_PER_KIND = ARTWORK_LOOKUP_BATCH_SIZE;

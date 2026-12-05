@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { encodeQrCodeSvgDataUrl } from '@/lib/netease/qrSvg';
 import { getNeteaseProxyBase, proxyNeteaseGet } from '@/lib/netease/serverProxy';
-import { weapiPost } from '@/lib/netease/weapi';
+import { eapiPost } from '@/lib/netease/eapi';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Run next to NetEase: Vercel's default US region is a frequent risk-control trigger.
+export const preferredRegion = 'hkg1';
 
 export async function POST() {
   const baseUrl = getNeteaseProxyBase();
@@ -37,16 +39,17 @@ export async function POST() {
       );
     }
 
-    // Built-in weapi QR key generation (no external NeteaseCloudMusicApi required)
-    const { data } = await weapiPost<{ code?: number; unikey?: string }>(
-      'https://music.163.com/weapi/login/qrcode/unikey',
-      { type: 1 }
+    // Built-in client: type-3 (desktop client) QR via eapi, same as NeteaseCloudMusicApi.
+    // The web (type-1) flow is routinely blocked by NetEase risk control after "authorise".
+    const { data } = await eapiPost<{ code?: number; unikey?: string; message?: string }>(
+      '/api/login/qrcode/unikey',
+      { type: 3 }
     );
-
     if (!data.unikey) {
-      throw new Error(`Failed to obtain NetEase QR unikey (code ${data.code ?? 'unknown'})`);
+      throw new Error(
+        data.message || `Failed to obtain NetEase QR unikey (code ${data.code ?? 'unknown'})`
+      );
     }
-
     const qrUrl = `https://music.163.com/login?codekey=${data.unikey}`;
     const qrimg = encodeQrCodeSvgDataUrl(qrUrl);
 

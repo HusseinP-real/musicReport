@@ -1,4 +1,11 @@
 import { constants, createCipheriv, publicEncrypt, randomBytes } from 'node:crypto';
+import {
+  absorbSetCookies,
+  baseDeviceCookies,
+  cleanCookieValue,
+  cookieHeader,
+  randomChineseIp,
+} from './device';
 
 const WEAPI_IV = Buffer.from('0102030405060708', 'utf8');
 const WEAPI_PRESET_KEY = Buffer.from('0CoJUm6Qyw8W8jud', 'utf8');
@@ -56,19 +63,6 @@ export function encryptWeapi(
   return { params, encSecKey };
 }
 
-function extractSetCookies(headers: Headers): string[] {
-  const maybeGetSetCookie = (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
-  if (typeof maybeGetSetCookie === 'function') {
-    return maybeGetSetCookie.call(headers);
-  }
-  const single = headers.get('set-cookie');
-  return single ? [single] : [];
-}
-
-function cleanCookieValue(raw: string): string {
-  return raw.replace(/^"+|"+$/g, '').trim();
-}
-
 function parseCookiePairs(cookieString: string): Map<string, string> {
   const map = new Map<string, string>();
   for (const part of cookieString.split(';')) {
@@ -88,13 +82,7 @@ export async function weapiPost<T>(
   payload: Record<string, unknown>,
   opts?: { musicU?: string; csrf?: string; rawCookie?: string }
 ): Promise<{ data: T; musicU?: string; csrf?: string; mergedCookie: string }> {
-  const cookieMap = new Map<string, string>([
-    ['os', 'pc'],
-    ['appver', '2.9.7'],
-    ['channel', 'netease'],
-    ['__remember_me', 'true'],
-    ['NMTID', randomBytes(16).toString('hex')],
-  ]);
+  const cookieMap = baseDeviceCookies();
 
   if (opts?.rawCookie) {
     for (const [k, v] of parseCookiePairs(opts.rawCookie)) {
@@ -121,9 +109,8 @@ export async function weapiPost<T>(
       : url;
 
   const { params, encSecKey } = encryptWeapi(bodyPayload);
-  const requestCookieHeader = Array.from(cookieMap.entries())
-    .map(([k, v]) => `${k}=${v}`)
-    .join('; ');
+  const requestCookieHeader = cookieHeader(cookieMap);
+  const ip = randomChineseIp();
 
   const res = await fetch(targetUrl, {
     method: 'POST',
@@ -131,8 +118,8 @@ export async function weapiPost<T>(
       'Content-Type': 'application/x-www-form-urlencoded',
       Referer: 'https://music.163.com/',
       Origin: 'https://music.163.com',
-      'X-Real-IP': '116.25.146.177',
-      'X-Forwarded-For': '116.25.146.177',
+      'X-Real-IP': ip,
+      'X-Forwarded-For': ip,
       'User-Agent': DESKTOP_UA,
       Accept: 'application/json, text/plain, */*',
       Cookie: requestCookieHeader,
@@ -145,21 +132,7 @@ export async function weapiPost<T>(
     throw new Error(`NetEase weapi upstream returned HTTP ${res.status}`);
   }
 
-  for (const setCookieLine of extractSetCookies(res.headers)) {
-    // Ignore deletion headers (Max-Age=0, negative Max-Age, or 1970 expiry)
-    if (/max-age\s*=\s*(?:0|-)/i.test(setCookieLine) || /expires=[^;]*1970/i.test(setCookieLine)) {
-      continue;
-    }
-    const pair = setCookieLine.split(';')[0]?.trim();
-    if (!pair) continue;
-    const eqIdx = pair.indexOf('=');
-    if (eqIdx <= 0) continue;
-    const name = pair.slice(0, eqIdx).trim();
-    const val = cleanCookieValue(pair.slice(eqIdx + 1));
-    if (name && val) {
-      cookieMap.set(name, val);
-    }
-  }
+  absorbSetCookies(cookieMap, res.headers);
 
   const data = (await res.json()) as T;
   const musicU = cookieMap.get('MUSIC_U');

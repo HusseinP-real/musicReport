@@ -12,6 +12,8 @@ import { buildCookieOptions, sealSessionPayload } from '@/lib/server/sessionCook
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Run next to NetEase: Vercel's default US region is a frequent risk-control trigger.
+export const preferredRegion = 'hkg1';
 
 export async function POST(request: Request) {
   let body: { phone?: string; captcha?: string; countrycode?: string } = {};
@@ -77,11 +79,14 @@ export async function POST(request: Request) {
       code?: number;
       message?: string;
       account?: { id?: number | string };
-    }>('https://music.163.com/weapi/login/cellphone', {
+    }>('https://music.163.com/weapi/w/login/cellphone', {
+      type: '1',
+      https: 'true',
       phone,
       countrycode,
       captcha,
-      rememberLogin: 'true',
+      remember: 'true',
+      secureCaptcha: '',
     });
 
     if (data.code !== 200) {

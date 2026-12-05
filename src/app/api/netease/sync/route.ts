@@ -24,6 +24,8 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Run next to NetEase: Vercel's default US region is a frequent risk-control trigger.
+export const preferredRegion = 'hkg1';
 
 interface RecordApiPayload {
   code?: number;

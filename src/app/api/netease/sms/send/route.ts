@@ -4,6 +4,8 @@ import { weapiPost } from '@/lib/netease/weapi';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Run next to NetEase: Vercel's default US region is a frequent risk-control trigger.
+export const preferredRegion = 'hkg1';
 
 export async function POST(request: Request) {
   let body: { phone?: string; ctcode?: string } = {};
