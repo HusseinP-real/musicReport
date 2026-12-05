@@ -15,6 +15,7 @@ import {
   Palette,
   Sparkle,
   Trophy,
+  Info,
 } from 'yoin-symbols/react';
 import { useI18n } from '@/components/providers/I18nProvider';
 import { useMusicReport } from '@/components/providers/MusicReportProvider';
@@ -114,6 +115,7 @@ export default function OverviewPage() {
   const {
     report,
     filter,
+    setTimeRange,
     isDemo,
     appleMusicSnapshot,
     spotifySnapshot,
@@ -221,6 +223,36 @@ export default function OverviewPage() {
 
       {/* Filters */}
       <ReportFilterChips />
+
+      {/* Undated plays (NetEase history, first Apple Music sync) only fit under "All time". */}
+      {filter.range !== 'all' && report.fidelity.undatedExcludedPlays > 0 ? (
+        <div
+          role="note"
+          className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[16px] px-4 py-2.5 text-[12px] leading-relaxed"
+          style={{ background: 'var(--surfaceContainerLow)', color: 'var(--onSurfaceVariant)' }}
+        >
+          <span className="flex items-start gap-2">
+            <Info size={15} className="mt-0.5 shrink-0" style={{ color: 'var(--primary)' }} />
+            <span>
+              <span className="tabular-nums font-semibold" style={{ color: 'var(--onSurface)' }}>
+                {report.fidelity.undatedExcludedPlays.toLocaleString()}
+              </span>{' '}
+              {t.overview.undatedExcludedNotice}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('selection');
+              setTimeRange('all');
+            }}
+            className="shrink-0 cursor-pointer rounded-full px-3 py-1 text-[12px] font-semibold transition-transform active:scale-[0.97]"
+            style={{ background: 'var(--secondaryContainer)', color: 'var(--onSecondaryContainer)' }}
+          >
+            {t.overview.undatedExcludedCta}
+          </button>
+        </div>
+      ) : null}
 
       {/* Yoin Activities Bento Grid */}
       <section className="grid grid-cols-1 gap-3 md:grid-cols-12">

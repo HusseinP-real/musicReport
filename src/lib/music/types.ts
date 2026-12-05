@@ -1,4 +1,4 @@
-export type MusicSource = 'spotify' | 'apple_music' | 'netease' | 'custom';
+export type MusicSource = 'spotify' | 'apple_music' | 'netease' | 'youtube_music' | 'custom';
 
 export interface PlayRecord {
   id: string;
@@ -48,6 +48,11 @@ export interface ReportFidelity {
   exactSharePercent: number;
   /** Enough exact plays for hour-of-day, persona, streak and peak-day metrics. */
   hasTimeOfDay: boolean;
+  /**
+   * Plays left out of a time-range view only because they have no known start
+   * (`from: null`, e.g. NetEase history or a first Apple Music sync). Always 0 for "all".
+   */
+  undatedExcludedPlays: number;
 }
 
 export interface ImportedSourceMeta {

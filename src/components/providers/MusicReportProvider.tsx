@@ -127,6 +127,12 @@ const DEMO_SOURCES: ImportedSourceMeta[] = [
 
 export function MusicReportProvider({ children }: { children: React.ReactNode }) {
   const [isDemo, setIsDemo] = useState(true);
+  // Several files are imported in one synchronous loop; the `isDemo` captured by that
+  // render stays true throughout, which would make every file replace the previous one.
+  const isDemoRef = useRef(isDemo);
+  useEffect(() => {
+    isDemoRef.current = isDemo;
+  }, [isDemo]);
   const [storageBackend, setStorageBackend] = useState<BrowserStorageBackend>('indexeddb');
   const [records, setRecords] = useState<PlayRecord[]>(DEMO_RECORDS);
   const [sources, setSources] = useState<ImportedSourceMeta[]>(DEMO_SOURCES);
@@ -286,7 +292,9 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
         maxDate,
       };
 
-      if (mode === 'replace' || isDemo) {
+      const replacing = mode === 'replace' || isDemoRef.current;
+      isDemoRef.current = false;
+      if (replacing) {
         setIsDemo(false);
         setRecords(tagged.sort((a, b) => b.playedAt - a.playedAt));
         setSources([nextMeta]);
@@ -299,7 +307,7 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
         setSources((prev) => [nextMeta, ...prev]);
       }
     },
-    [isDemo]
+    []
   );
 
   const commitLiveSourceRecords = useCallback(

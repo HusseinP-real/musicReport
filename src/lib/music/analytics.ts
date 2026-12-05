@@ -12,6 +12,7 @@ import type {
   SourceBreakdownItem,
   WeekdayBucket,
 } from './types';
+import { isPlaceholderAlbum } from './artwork';
 import { normalizeAlbumKey, normalizeArtistKey, normalizeTrackKey } from './trackKey';
 
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -56,6 +57,21 @@ function rangeBounds(range: ReportFilter['range'], now: number): { start: number
   }
   const days = range === '1y' ? 365 : range === '90d' ? 90 : 30;
   return { start: now - days * 86_400_000, end: Infinity };
+}
+
+/**
+ * Plays a time-range view drops solely because their window has no known start.
+ * They still count under "all"; the UI uses this to explain the gap.
+ */
+export function countUndatedExcludedPlays(aggregates: PlayAggregate[], filter?: ReportFilter): number {
+  if (!filter || filter.range === 'all') return 0;
+  let plays = 0;
+  for (const a of aggregates) {
+    if (a.from !== null) continue;
+    if (filter.source !== 'all' && a.source !== filter.source) continue;
+    plays += a.plays;
+  }
+  return plays;
 }
 
 /**
@@ -300,7 +316,10 @@ export function buildMusicReport(
   ) => {
     upsert(trackMap, normalizeTrackKey(trackName, artistName), trackName, artistName, `${trackName}::${artistName}`, plays, ms, skipped, first, last, source);
     upsert(artistMap, normalizeArtistKey(artistName), artistName, '艺人', artistName, plays, ms, skipped, first, last, source);
-    upsert(albumMap, normalizeAlbumKey(albumName, artistName), albumName, artistName, `${albumName}::${artistName}`, plays, ms, skipped, first, last, source);
+    // Plays without a known album (e.g. YouTube Music) count for tracks/artists only.
+    if (!isPlaceholderAlbum(albumName, artistName)) {
+      upsert(albumMap, normalizeAlbumKey(albumName, artistName), albumName, artistName, `${albumName}::${artistName}`, plays, ms, skipped, first, last, source);
+    }
 
     const srcEntry = sourceMap.get(source) ?? { playCount: 0, totalMs: 0 };
     srcEntry.playCount += plays;
@@ -447,6 +466,7 @@ export function buildMusicReport(
       approxPlays,
       exactSharePercent: totalPlays > 0 ? Math.round((exactPlays / totalPlays) * 100) : 100,
       hasTimeOfDay: exactPlays >= MIN_EXACT_PLAYS_FOR_TIME_OF_DAY,
+      undatedExcludedPlays: countUndatedExcludedPlays(allAggregates, filter),
     },
     persona: classifyPersona(hourlyDistribution, lateNightRatioPercent),
     highlights: {

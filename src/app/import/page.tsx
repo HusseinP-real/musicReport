@@ -32,6 +32,7 @@ import { getServiceTone, type ServiceId } from '@/design/palette';
 import type { MaterialShapeName } from '@/design/shapes';
 import { getServiceLabel, localizeDemoSourceMeta } from '@/lib/i18n/dictionaries';
 import { triggerHaptic } from '@/lib/haptics';
+import { extractArchive, isArchiveFileName, type ArchiveIssue } from '@/lib/music/archive';
 import { generateSampleExport, parseMusicFile } from '@/lib/music/parsers';
 import type { ParseMusicResult } from '@/lib/music/types';
 
@@ -44,8 +45,19 @@ const SERVICE_SHAPES: { id: ServiceId; shape: MaterialShapeName }[] = [
   { id: 'spotify', shape: 'Cookie6Sided' },
   { id: 'apple_music', shape: 'Clover4Leaf' },
   { id: 'netease', shape: 'Gem' },
+  { id: 'youtube_music', shape: 'Sunny' },
   { id: 'custom', shape: 'Arch' },
 ];
+
+/** Services without a live sign-in: their card just points at the file drop zone. */
+const FILE_ONLY_SERVICES = new Set<ServiceId>(['youtube_music', 'custom']);
+
+/** Archive members are shown as "archive.zip › file.json". */
+function displayPath(path: string): string {
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length <= 1) return path;
+  return `${parts[0]} › ${parts[parts.length - 1]}`;
+}
 
 export default function ImportPage() {
   const {
@@ -72,7 +84,8 @@ export default function ImportPage() {
   const [dragActive, setDragActive] = useState(false);
   const [dropzonePulse, setDropzonePulse] = useState(false);
   const [staged, setStaged] = useState<StagedImport[]>([]);
-  const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'err' | 'busy'; text: string } | null>(null);
+  const [parsing, setParsing] = useState(false);
   const [openGuide, setOpenGuide] = useState<ServiceId | null>('spotify');
   const [activePlatform, setActivePlatform] = useState<'spotify' | 'apple_music' | 'netease' | null>(null);
 
@@ -95,7 +108,13 @@ export default function ImportPage() {
   }, [dropzonePulse]);
 
   const countByService = useMemo(() => {
-    const map: Record<ServiceId, number> = { spotify: 0, apple_music: 0, netease: 0, custom: 0 };
+    const map: Record<ServiceId, number> = {
+      spotify: 0,
+      apple_music: 0,
+      netease: 0,
+      youtube_music: 0,
+      custom: 0,
+    };
     for (const r of records) map[r.source] = (map[r.source] ?? 0) + 1;
     for (const a of aggregates) map[a.source] = (map[a.source] ?? 0) + a.plays;
     return map;
@@ -103,27 +122,51 @@ export default function ImportPage() {
 
   const handleFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
-    if (files.length === 0) return;
+    if (files.length === 0 || parsing) return;
+
+    setParsing(true);
+    setStatusMessage({ kind: 'busy', text: t.importPage.extractingArchive });
+    // Let the busy banner paint before the (synchronous) unzip / parse work.
+    await new Promise((resolve) => window.setTimeout(resolve, 30));
 
     const parsed: StagedImport[] = [];
-    for (const file of files) {
-      const content = await file.text();
-      const result = parseMusicFile(file.name, content);
-      parsed.push({ fileName: file.name, result });
+    const issues: ArchiveIssue[] = [];
+    try {
+      for (const file of files) {
+        if (isArchiveFileName(file.name)) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const extracted = extractArchive(file.name, bytes);
+          issues.push(...extracted.issues);
+          for (const entry of extracted.files) {
+            const result = parseMusicFile(entry.path, entry.text);
+            // Archives often hold unrelated JSON/CSV; only list files that yielded plays.
+            if (result.records.length > 0) parsed.push({ fileName: displayPath(entry.path), result });
+          }
+        } else {
+          const content = await file.text();
+          parsed.push({ fileName: file.name, result: parseMusicFile(file.name, content) });
+        }
+      }
+    } finally {
+      setParsing(false);
     }
+
     setStaged(parsed);
     const totalValid = parsed.reduce((acc, p) => acc + p.result.records.length, 0);
+    const issueText = issues
+      .map((issue) => `${t.importPage.archiveIssues[issue.kind]} ${issue.name}`)
+      .join(' · ');
     if (totalValid > 0) {
       triggerHaptic('success', { force: true });
       setStatusMessage({
         kind: 'ok',
-        text: `${t.importPage.parsedOkPrefix} ${parsed.length} ${t.importPage.parsedOkMiddle} ${totalValid} ${t.importPage.parsedOkSuffix}`,
+        text: `${t.importPage.parsedOkPrefix} ${parsed.length} ${t.importPage.parsedOkMiddle} ${totalValid.toLocaleString()} ${t.importPage.parsedOkSuffix}${issueText ? ` (${issueText})` : ''}`,
       });
     } else {
       triggerHaptic('error', { force: true });
       setStatusMessage({
         kind: 'err',
-        text: t.importPage.parsedEmptyErr,
+        text: issueText || t.importPage.parsedEmptyErr,
       });
     }
   };
@@ -225,7 +268,7 @@ export default function ImportPage() {
           {t.importPage.serviceSelectorHint}
         </p>
 
-        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
+        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-5">
           {SERVICE_SHAPES.map((card) => {
             const label = getServiceLabel(card.id, locale);
             const tone = getServiceTone(card.id, activeSeed.h, dark);
@@ -248,16 +291,16 @@ export default function ImportPage() {
                 type="button"
                 whileTap={{ scale: 0.975 }}
                 transition={YoinMotion.expressiveFastSpatial}
-                aria-expanded={card.id === 'custom' ? undefined : isSelected}
+                aria-expanded={FILE_ONLY_SERVICES.has(card.id) ? undefined : isSelected}
                 onClick={() => {
-                  if (card.id === 'custom') {
+                  if (FILE_ONLY_SERVICES.has(card.id)) {
                     triggerHaptic('light');
                     setActivePlatform(null);
                     setDropzonePulse(true);
                     dropzoneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     return;
                   }
-                  const target = card.id;
+                  const target = card.id as 'spotify' | 'apple_music' | 'netease';
                   triggerHaptic('selection');
                   setActivePlatform((prev) => (prev === target ? null : target));
                 }}
@@ -309,17 +352,21 @@ export default function ImportPage() {
                   className="mt-3 flex items-center justify-between pt-2 text-[12px] font-semibold"
                   style={{
                     borderTop: '1px solid color-mix(in oklab, currentColor 12%, transparent)',
-                    color: card.id === 'custom' ? 'var(--onSurfaceVariant)' : tone.accent,
+                    color: FILE_ONLY_SERVICES.has(card.id) ? 'var(--onSurfaceVariant)' : tone.accent,
                   }}
                 >
                   <span>
-                    {card.id === 'custom'
+                    {FILE_ONLY_SERVICES.has(card.id)
                       ? t.importPage.cardLocalHint
                       : isSelected
                         ? t.importPage.cardTapToCollapse
                         : t.importPage.cardTapToConnect}
                   </span>
-                  {isSelected ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  {FILE_ONLY_SERVICES.has(card.id) ? null : isSelected ? (
+                    <ChevronUp size={15} />
+                  ) : (
+                    <ChevronDown size={15} />
+                  )}
                 </div>
               </motion.button>
             );
@@ -397,7 +444,7 @@ export default function ImportPage() {
             ref={fileInputRef}
             type="file"
             multiple
-            accept=".json,.csv,application/json,text/csv"
+            accept=".json,.csv,.html,.htm,.zip,.tgz,.gz,.tar,application/json,text/csv,text/html,application/zip,application/gzip"
             className="hidden"
             onChange={(e) => {
               if (e.target.files) void handleFiles(e.target.files);
@@ -410,11 +457,12 @@ export default function ImportPage() {
               type="button"
               whileTap={{ scale: 0.96 }}
               transition={YoinMotion.expressiveFastSpatial}
+              disabled={parsing}
               onClick={() => {
                 triggerHaptic('medium');
                 fileInputRef.current?.click();
               }}
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-[14px] font-semibold"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-[14px] font-semibold disabled:cursor-wait disabled:opacity-60"
               style={{ background: 'var(--primary)', color: 'var(--onPrimary)' }}
             >
               <LibraryAdd size={18} />
@@ -433,10 +481,21 @@ export default function ImportPage() {
           className="flex items-center gap-3 rounded-[18px] px-4 py-3 text-[13px] font-medium"
           style={{
             background: statusMessage.kind === 'ok' ? 'var(--secondaryContainer)' : 'var(--surfaceContainerHigh)',
-            color: statusMessage.kind === 'ok' ? 'var(--onSecondaryContainer)' : 'var(--error)',
+            color:
+              statusMessage.kind === 'ok'
+                ? 'var(--onSecondaryContainer)'
+                : statusMessage.kind === 'busy'
+                  ? 'var(--onSurface)'
+                  : 'var(--error)',
           }}
         >
-          {statusMessage.kind === 'ok' ? <CheckCircle size={18} /> : <ErrorIcon size={18} />}
+          {statusMessage.kind === 'ok' ? (
+            <CheckCircle size={18} className="shrink-0" />
+          ) : statusMessage.kind === 'busy' ? (
+            <Refresh size={18} className="shrink-0 animate-spin" />
+          ) : (
+            <ErrorIcon size={18} className="shrink-0" />
+          )}
           <span>{statusMessage.text}</span>
         </motion.div>
       ) : null}
@@ -480,14 +539,14 @@ export default function ImportPage() {
           </div>
 
           <div className="space-y-2">
-            {staged.map((item) => (
+            {staged.map((item, idx) => (
               <div
-                key={item.fileName}
+                key={`${idx}_${item.fileName}`}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] p-3 text-[13px]"
                 style={{ background: 'var(--surfaceBright)' }}
               >
-                <div>
-                  <div className="font-semibold">{item.fileName}</div>
+                <div className="min-w-0">
+                  <div className="break-all font-semibold">{item.fileName}</div>
                   <div className="text-[12px]" style={{ color: 'var(--onSurfaceVariant)' }}>
                     {t.importPage.detectedFormatPrefix}
                     {item.result.detectedFormatLabel}
@@ -714,6 +773,11 @@ export default function ImportPage() {
               id: 'apple_music' as const,
               title: t.importPage.guides.appleTitle,
               steps: t.importPage.guides.appleSteps,
+            },
+            {
+              id: 'youtube_music' as const,
+              title: t.importPage.guides.youtubeTitle,
+              steps: t.importPage.guides.youtubeSteps,
             },
             {
               id: 'netease' as const,

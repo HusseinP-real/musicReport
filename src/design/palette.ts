@@ -331,7 +331,7 @@ export function harmonizeHue(designHue: number, sourceHue: number): number {
   return sanitizeHue(designHue + rotation * rotationDirection(designHue, sourceHue));
 }
 
-export type ServiceId = 'spotify' | 'apple_music' | 'netease' | 'custom';
+export type ServiceId = 'spotify' | 'apple_music' | 'netease' | 'youtube_music' | 'custom';
 
 export interface ServiceHueSpec {
   id: ServiceId;
@@ -344,6 +344,7 @@ export const SERVICE_HUE_SPECS: Record<ServiceId, ServiceHueSpec> = {
   spotify: { id: 'spotify', label: 'Spotify', sourceHue: 148, chroma: 0.115 },
   apple_music: { id: 'apple_music', label: 'Apple Music', sourceHue: 10, chroma: 0.13 },
   netease: { id: 'netease', label: '网易云音乐', sourceHue: 60, chroma: 0.115 },
+  youtube_music: { id: 'youtube_music', label: 'YouTube Music', sourceHue: 32, chroma: 0.14 },
   custom: { id: 'custom', label: '通用 / 本地', sourceHue: 256, chroma: 0.11 },
 };
 

@@ -1,3 +1,9 @@
+import {
+  looksLikeYoutubeTakeoutHtml,
+  looksLikeYoutubeTakeoutJson,
+  parseYoutubeTakeoutHtml,
+  parseYoutubeTakeoutJson,
+} from './youtubeMusic';
 import type { MusicSource, ParseMusicResult, PlayRecord } from './types';
 
 /**
@@ -435,7 +441,7 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
 
 /**
  * Automatically detects and parses Spotify JSON, Apple Music CSV,
- * NetEase JSON/CSV, or generic CSV/JSON listening history files.
+ * YouTube Music Takeout JSON/HTML, NetEase JSON/CSV, or generic CSV/JSON listening history files.
  */
 export function parseMusicFile(fileName: string, content: string): ParseMusicResult {
   const trimmed = content.replace(/^\uFEFF/, '').trim();
@@ -452,6 +458,7 @@ export function parseMusicFile(fileName: string, content: string): ParseMusicRes
   if (trimmed.startsWith('[') || trimmed.startsWith('{') || fileName.toLowerCase().endsWith('.json')) {
     try {
       const parsed = JSON.parse(trimmed);
+      if (looksLikeYoutubeTakeoutJson(parsed)) return parseYoutubeTakeoutJson(parsed as unknown[]);
       return parseJsonArray(parsed, fileName);
     } catch {
       return {
@@ -462,6 +469,17 @@ export function parseMusicFile(fileName: string, content: string): ParseMusicRes
         warnings: ['JSON 解析失败，请检查文件是否完整。'],
       };
     }
+  }
+
+  if (trimmed.startsWith('<') || /\.html?$/i.test(fileName)) {
+    if (looksLikeYoutubeTakeoutHtml(trimmed)) return parseYoutubeTakeoutHtml(trimmed);
+    return {
+      source: 'custom',
+      detectedFormatLabel: 'HTML',
+      records: [],
+      skippedRows: 0,
+      warnings: ['无法识别的 HTML 文件。'],
+    };
   }
 
   return parseCsvRecords(trimmed, fileName);

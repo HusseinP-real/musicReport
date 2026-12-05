@@ -57,6 +57,8 @@ export interface Dictionary {
     timestampsNeededBody: string;
     exactPlaysBasisPrefix: string;
     exactPlaysBasisSuffix: string;
+    undatedExcludedNotice: string;
+    undatedExcludedCta: string;
     importCtaDemo: string;
     importCtaAdd: string;
     rangeAria: string;
@@ -180,6 +182,13 @@ export interface Dictionary {
     parsedOkMiddle: string;
     parsedOkSuffix: string;
     parsedEmptyErr: string;
+    extractingArchive: string;
+    archiveIssues: {
+      unsupported: string;
+      corrupt: string;
+      too_large: string;
+      empty: string;
+    };
     committedMergePrefix: string;
     committedReplacePrefix: string;
     committedSuffix: string;
@@ -211,6 +220,8 @@ export interface Dictionary {
       appleSteps: string;
       neteaseTitle: string;
       neteaseSteps: string;
+      youtubeTitle: string;
+      youtubeSteps: string;
     };
   };
   designPage: {
@@ -424,18 +435,21 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         spotify: 'Spotify',
         apple_music: 'Apple Music',
         netease: '网易云音乐',
+        youtube_music: 'YouTube Music',
         custom: '通用 / 本地',
       },
       cardFormats: {
         spotify: 'Streaming_History_Audio_*.json / StreamingHistory*.json',
         apple_music: 'Apple Music Play Activity.csv',
         netease: 'JSON / CSV（含中英文字段自动识别）',
+        youtube_music: 'Google Takeout .zip / watch-history.json',
         custom: '通用 CSV / JSON',
       },
       cardDescriptions: {
         spotify: '支持完整扩展历史与账户标准历史 JSON',
         apple_music: '支持 Apple 隐私门户导出的 CSV 播放活动表',
         netease: '支持网易云听歌记录导出 JSON 或表格 CSV',
+        youtube_music: '支持 Google Takeout 导出的观看记录（JSON 或 HTML）',
         custom: '支持任意包含歌名、艺人、时长、时间的本地记录',
       },
     },
@@ -452,6 +466,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       timestampsNeededBody: '当前数据只有播放次数、没有播放时间。导入 Spotify 或 Apple Music 的完整历史（带时间戳）即可解锁听歌人格、时段分布和连续听歌天数。',
       exactPlaysBasisPrefix: '基于',
       exactPlaysBasisSuffix: '条带时间戳的播放',
+      undatedExcludedNotice: '次播放没有具体日期（如网易云的累计历史），无法判断属于哪个时段，只计入「全部时段」。',
+      undatedExcludedCta: '查看全部时段',
       importCtaDemo: '导入我的数据',
       importCtaAdd: '继续追加导入',
       rangeAria: '时间范围筛选',
@@ -569,12 +585,19 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       viewReportCta: '查看我的听歌报告 →',
       recordsCountSuffix: '条',
       dropzoneTitle: '拖拽或选择听歌导出文件',
-      dropzoneSubtitle: '支持一次多选多个 .json 或 .csv 文件（例如 Spotify 的多个年度分片 Streaming_History_Audio_*.json）。',
+      dropzoneSubtitle: '可直接上传平台发来的压缩包（.zip / .tgz，会在浏览器内自动解压），也可多选 .json / .csv / .html 文件。',
       chooseFilesBtn: '选择本地文件',
       parsedOkPrefix: '已解析',
       parsedOkMiddle: '个文件，共识别出',
       parsedOkSuffix: '条有效播放记录，请选择导入方式。',
       parsedEmptyErr: '未能在所选文件中识别到有效播放记录，请检查文件格式或先下载示例文件对比。',
+      extractingArchive: '正在浏览器内解压并解析，文件较大时可能需要几十秒…',
+      archiveIssues: {
+        unsupported: '暂不支持这种压缩格式，请改用 .zip 或解压后上传：',
+        corrupt: '压缩包已损坏或下载不完整：',
+        too_large: '文件过大（超过 400MB），已跳过：',
+        empty: '压缩包里没有找到听歌记录文件：',
+      },
       committedMergePrefix: '已合并',
       committedReplacePrefix: '已替换',
       committedSuffix: '条听歌记录到当前报告，请前往「概览」或「排行」查看！',
@@ -602,13 +625,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       guides: {
         spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
         spotifySteps:
-          '登录 spotify.com/account/privacy → 请求 "Extended streaming history"（或 "Account data"）→ 收到邮件下载 zip 解压 → 将 Streaming_History_Audio_*.json 拖入上方导入区。',
+          '登录 spotify.com/account/privacy → 请求 "Extended streaming history"（或 "Account data"）→ 点确认邮件 → 收到下载邮件后，把 zip 直接拖入上方导入区即可（无需解压）。',
         appleTitle: 'Apple Music · 隐私门户 Play Activity',
         appleSteps:
-          '登录 privacy.apple.com → 选择「请求获取您的数据副本」→ 勾选「Apple 媒体服务信息」→ 解压后上传 Apple Music - Play Activity.csv。',
+          '登录 privacy.apple.com → 选择「请求获取您的数据副本」→ 勾选「Apple 媒体服务信息」→ 下载后把 zip 直接拖入上方导入区（会自动找到里面的 Play Activity.csv）。',
         neteaseTitle: '网易云音乐 · 本地导出或自定义整理表',
         neteaseSteps:
           '支持导入通过第三方备份工具导出的 JSON / CSV 文件（自动识别 songName / 歌曲名、artistName / 歌手、albumName / 专辑、playedAt / 播放时间、durationMs / 时长、playCount / 播放次数）。',
+        youtubeTitle: 'YouTube Music · Google Takeout 观看记录',
+        youtubeSteps:
+          '打开 takeout.google.com → 先「取消全选」，只勾选「YouTube 和 YouTube Music」→ 点「已包含所有 YouTube 数据」只保留「历史记录」，并在「多种格式」里把历史记录改为 JSON → 导出后把 zip 直接拖入上方导入区。注意：Takeout 不含播放时长和专辑，时长按每首约 3.5 分钟估算。',
       },
     },
     designPage: {
@@ -838,18 +864,21 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         spotify: 'Spotify',
         apple_music: 'Apple Music',
         netease: 'NetEase Cloud',
+        youtube_music: 'YouTube Music',
         custom: 'Generic / Local',
       },
       cardFormats: {
         spotify: 'Streaming_History_Audio_*.json / StreamingHistory*.json',
         apple_music: 'Apple Music Play Activity.csv',
         netease: 'JSON / CSV (auto-detects EN & ZH headers)',
+        youtube_music: 'Google Takeout .zip / watch-history.json',
         custom: 'Generic CSV / JSON',
       },
       cardDescriptions: {
         spotify: 'Supports Extended Streaming History & Account Data JSON',
         apple_music: 'Supports Apple Privacy Portal CSV Play Activity exports',
         netease: 'Supports NetEase Cloud listening history JSON or CSV tables',
+        youtube_music: 'Supports Google Takeout watch history (JSON or HTML)',
         custom: 'Supports any file with track, artist, duration, and timestamp',
       },
     },
@@ -866,6 +895,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       timestampsNeededBody: 'Your current data has play counts but no play times. Import your full Spotify or Apple Music history (with timestamps) to unlock your listening persona, hourly rhythm and streaks.',
       exactPlaysBasisPrefix: 'Based on',
       exactPlaysBasisSuffix: 'timestamped plays',
+      undatedExcludedNotice: 'plays have no known date (e.g. NetEase cumulative history), so they only count under "All Time".',
+      undatedExcludedCta: 'View All Time',
       importCtaDemo: 'Import My Data',
       importCtaAdd: 'Add More Files',
       rangeAria: 'Time range filter',
@@ -983,12 +1014,19 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       viewReportCta: 'View My Report →',
       recordsCountSuffix: 'plays',
       dropzoneTitle: 'Drop or Choose Listening Export Files',
-      dropzoneSubtitle: 'Select multiple .json or .csv files at once (e.g. yearly Spotify Streaming_History_Audio_*.json shards).',
+      dropzoneSubtitle: 'Drop the archive your service emailed you (.zip / .tgz — unpacked right in your browser), or pick several .json / .csv / .html files.',
       chooseFilesBtn: 'Choose Local Files',
       parsedOkPrefix: 'Parsed',
       parsedOkMiddle: 'file(s) with',
       parsedOkSuffix: 'valid plays. Choose how to apply them below.',
       parsedEmptyErr: 'No valid playback records found. Check the file format or download a sample template to compare.',
+      extractingArchive: 'Unpacking and parsing in your browser — large exports can take a few seconds…',
+      archiveIssues: {
+        unsupported: 'This archive format is not supported; use .zip or extract it first:',
+        corrupt: 'Archive is damaged or incompletely downloaded:',
+        too_large: 'File is too large (over 400 MB) and was skipped:',
+        empty: 'No listening-history files found in archive:',
+      },
       committedMergePrefix: 'Merged',
       committedReplacePrefix: 'Replaced report with',
       committedSuffix: 'plays! Switch to Overview or Rankings to explore.',
@@ -1016,13 +1054,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       guides: {
         spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
         spotifySteps:
-          'Sign in at spotify.com/account/privacy → request "Extended streaming history" (or "Account data") → extract the emailed zip → drop Streaming_History_Audio_*.json above.',
+          'Sign in at spotify.com/account/privacy → request "Extended streaming history" (or "Account data") → confirm the email → when the download arrives, drop the zip above as-is (no need to extract).',
         appleTitle: 'Apple Music · Privacy Portal Play Activity',
         appleSteps:
-          'Sign in at privacy.apple.com → choose "Request a copy of your data" → check "Apple Media Services information" → extract and upload Apple Music - Play Activity.csv.',
+          'Sign in at privacy.apple.com → choose "Request a copy of your data" → check "Apple Media Services information" → drop the downloaded zip above (Play Activity.csv is found automatically).',
         neteaseTitle: 'NetEase Cloud Music · Local JSON or CSV Exports',
         neteaseSteps:
           'Supports JSON or CSV exports from backup scripts (automatically matches songName/歌曲名, artistName/歌手, albumName/专辑, playedAt/播放时间, durationMs/时长, playCount/播放次数).',
+        youtubeTitle: 'YouTube Music · Google Takeout Watch History',
+        youtubeSteps:
+          'Open takeout.google.com → "Deselect all", then tick only "YouTube and YouTube Music" → under "All YouTube data included" keep only "history", and under "Multiple formats" set history to JSON → export and drop the zip above. Note: Takeout has no play duration or album, so each play is estimated at ~3.5 minutes.',
       },
     },
     designPage: {

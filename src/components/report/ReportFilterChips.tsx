@@ -9,7 +9,9 @@ import { getServiceTone } from '@/design/palette';
 import { getServiceLabel } from '@/lib/i18n/dictionaries';
 import type { MusicSource, TimeRangeFilter } from '@/lib/music/types';
 
-const ALL_SOURCES: MusicSource[] = ['spotify', 'apple_music', 'netease'];
+const ALL_SOURCES: MusicSource[] = ['spotify', 'apple_music', 'netease', 'youtube_music'];
+/** The demo has no file-only (YouTube Music) data, so it keeps the live-platform chips. */
+const DEMO_SOURCES: MusicSource[] = ['spotify', 'apple_music', 'netease'];
 
 /**
  * Time-range + source filter chips shared by Overview and Rankings, so both pages
@@ -33,7 +35,7 @@ export function ReportFilterChips({ className }: { className?: string }) {
 
   const sourceOptions = useMemo<ChipOption<'all' | MusicSource>[]>(() => {
     // With real data, only offer sources the user actually has; the demo keeps all chips.
-    const shown = isDemo ? ALL_SOURCES : ALL_SOURCES.filter((s) => availableSources.includes(s));
+    const shown = isDemo ? DEMO_SOURCES : ALL_SOURCES.filter((s) => availableSources.includes(s));
     return [
       { value: 'all', label: t.overview.allSourcesLabel },
       ...shown.map((source) => ({
