@@ -4,7 +4,6 @@ import type { Locale } from './types';
 export interface Dictionary {
   metaTitle: string;
   shell: {
-    brandGlyph: string;
     demoBadge: string;
     localBadge: string;
     loadingLocal: string;
@@ -400,7 +399,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
   zh: {
     metaTitle: 'MusicReport · 余韻听歌报告',
     shell: {
-      brandGlyph: '余',
       demoBadge: '演示数据',
       localBadge: '本地数据',
       loadingLocal: '正在读取本地数据…',
@@ -837,7 +835,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
   en: {
     metaTitle: 'MusicReport · Yoin Listening Insights',
     shell: {
-      brandGlyph: 'Y',
       demoBadge: 'Demo Data',
       localBadge: 'Local Data',
       loadingLocal: 'Loading your local data…',

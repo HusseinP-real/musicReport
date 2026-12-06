@@ -147,10 +147,10 @@ export function SpotifyConnectCard() {
 
       if (syncFlag === '1') {
         setSelectedRange(parsedRange);
-        window.history.replaceState(null, '', '/import#spotify');
+        window.history.replaceState(null, '', '/app/import#spotify');
         void runLiveSync(parsedRange);
       } else if (errFlag) {
-        window.history.replaceState(null, '', '/import#spotify');
+        window.history.replaceState(null, '', '/app/import#spotify');
         setFeedback({
           kind: 'err',
           text: errorText(errFlag),
@@ -420,7 +420,7 @@ export function SpotifyConnectCard() {
           ) : null}
           {feedback.kind === 'ok' ? (
             <Link
-              href="/"
+              href="/app"
               onClick={() => triggerHaptic('medium')}
               className="inline-flex shrink-0 items-center rounded-full px-3.5 py-1 text-[12px] font-semibold"
               style={{ background: tone.accent, color: tone.onAccent }}

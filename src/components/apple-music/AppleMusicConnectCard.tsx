@@ -246,7 +246,7 @@ export function AppleMusicConnectCard() {
           </div>
           {feedback.kind === 'ok' ? (
             <Link
-              href="/"
+              href="/app"
               onClick={() => triggerHaptic('medium')}
               className="inline-flex shrink-0 items-center rounded-full px-3.5 py-1 text-[12px] font-semibold"
               style={{ background: tone.accent, color: tone.onAccent }}

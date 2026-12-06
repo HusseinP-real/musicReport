@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const timeRange = normalizeSpotifyTimeRange(url.searchParams.get('timeRange'));
 
   if (!clientId) {
-    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', origin));
+    return NextResponse.redirect(new URL('/app/import?spotify_error=not_configured#spotify', origin));
   }
 
   const codeVerifier = randomBytes(48).toString('base64url');
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     sealedPkce = sealSessionPayload(pkcePayload);
   } catch {
     return NextResponse.redirect(
-      new URL('/import?spotify_error=session_secret_missing#spotify', origin)
+      new URL('/app/import?spotify_error=session_secret_missing#spotify', origin)
     );
   }
 

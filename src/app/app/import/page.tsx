@@ -267,7 +267,7 @@ export default function ImportPage() {
           {t.importPage.subtitle}
         </p>
         <Link
-          href="/import/guide"
+          href="/app/import/guide"
           className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium"
           style={{ background: 'var(--secondaryContainer)', color: 'var(--onSecondaryContainer)' }}
         >
@@ -796,7 +796,7 @@ export default function ImportPage() {
         title={t.importPage.guidesTitle}
         action={
           <Link
-            href="/import/guide"
+            href="/app/import/guide"
             className="inline-flex items-center gap-0.5 text-[13px] font-medium"
             style={{ color: 'var(--primary)' }}
           >
@@ -853,7 +853,7 @@ export default function ImportPage() {
                 >
                   {guide.steps}
                   <Link
-                    href={`/import/guide#guide-${guide.id.replace('_', '-')}`}
+                    href={`/app/import/guide#guide-${guide.id.replace('_', '-')}`}
                     className="mt-2 flex w-fit items-center gap-0.5 font-medium"
                     style={{ color: 'var(--primary)' }}
                   >

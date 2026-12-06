@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   if (error) {
     // Spotify sends "access_denied" when the user clicks Cancel; anything else is unexpected.
     const code = error === 'access_denied' ? 'access_denied' : 'token_exchange_failed';
-    return NextResponse.redirect(new URL(`/import?spotify_error=${code}#spotify`, origin));
+    return NextResponse.redirect(new URL(`/app/import?spotify_error=${code}#spotify`, origin));
   }
 
   const cookieStore = await cookies();
@@ -36,12 +36,12 @@ export async function GET(request: Request) {
   );
 
   if (!code || !state || !pkce || pkce.state !== state) {
-    return NextResponse.redirect(new URL('/import?spotify_error=invalid_state#spotify', origin));
+    return NextResponse.redirect(new URL('/app/import?spotify_error=invalid_state#spotify', origin));
   }
 
   const { clientId, clientSecret } = getSpotifyServerCredentials();
   if (!clientId) {
-    return NextResponse.redirect(new URL('/import?spotify_error=not_configured#spotify', origin));
+    return NextResponse.redirect(new URL('/app/import?spotify_error=not_configured#spotify', origin));
   }
 
   const body = new URLSearchParams({
@@ -66,7 +66,7 @@ export async function GET(request: Request) {
     const detail = await tokenRes.text().catch(() => '');
     console.error(`[spotify] token exchange failed (${tokenRes.status}): ${detail.slice(0, 300)}`);
     const response = NextResponse.redirect(
-      new URL('/import?spotify_error=token_exchange_failed#spotify', origin)
+      new URL('/app/import?spotify_error=token_exchange_failed#spotify', origin)
     );
     response.cookies.delete(SPOTIFY_PKCE_COOKIE);
     return response;
@@ -80,7 +80,7 @@ export async function GET(request: Request) {
 
   if (!tokenJson.access_token) {
     return NextResponse.redirect(
-      new URL('/import?spotify_error=token_exchange_failed#spotify', origin)
+      new URL('/app/import?spotify_error=token_exchange_failed#spotify', origin)
     );
   }
 
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
   };
 
   const successUrl = new URL(
-    `/import?spotify_sync=1&range=${encodeURIComponent(pkce.timeRange)}#spotify`,
+    `/app/import?spotify_sync=1&range=${encodeURIComponent(pkce.timeRange)}#spotify`,
     origin
   );
   let sealedSession: string;
@@ -99,7 +99,7 @@ export async function GET(request: Request) {
     sealedSession = sealSessionPayload(sessionPayload);
   } catch {
     return NextResponse.redirect(
-      new URL('/import?spotify_error=session_secret_missing#spotify', origin)
+      new URL('/app/import?spotify_error=session_secret_missing#spotify', origin)
     );
   }
 

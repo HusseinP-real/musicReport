@@ -145,7 +145,7 @@ export default function ImportGuidePage() {
     <div className="space-y-5 sm:space-y-7">
       <section>
         <Link
-          href="/import"
+          href="/app/import"
           className="mb-3 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium"
           style={{ background: 'var(--surfaceContainerHigh)', color: 'var(--onSurfaceVariant)' }}
         >
@@ -269,7 +269,7 @@ export default function ImportGuidePage() {
           <p className="mt-0.5 text-[13px] opacity-85">{copy.ctaBody}</p>
         </div>
         <Link
-          href="/import"
+          href="/app/import"
           className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-semibold"
           style={{ background: 'var(--primary)', color: 'var(--onPrimary)' }}
         >

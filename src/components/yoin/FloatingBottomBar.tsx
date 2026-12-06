@@ -34,9 +34,9 @@ export function FloatingBottomBar() {
   const { t } = useI18n();
 
   const navItems: NavItem[] = [
-    { href: '/', label: t.nav.overview, icon: Home, activeIcon: HomeFilled },
-    { href: '/rankings', label: t.nav.rankings, icon: Trophy, activeIcon: TrophyFilled },
-    { href: '/import', label: t.nav.import, icon: Database, activeIcon: Database },
+    { href: '/app', label: t.nav.overview, icon: Home, activeIcon: HomeFilled },
+    { href: '/app/rankings', label: t.nav.rankings, icon: Trophy, activeIcon: TrophyFilled },
+    { href: '/app/import', label: t.nav.import, icon: Database, activeIcon: Database },
   ];
 
   return (
@@ -54,7 +54,7 @@ export function FloatingBottomBar() {
         >
           {navItems.map((item) => {
             const active =
-              item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+              item.href === '/app' ? pathname === '/app' : pathname.startsWith(item.href);
             const IconComp = active ? item.activeIcon : item.icon;
 
             return (

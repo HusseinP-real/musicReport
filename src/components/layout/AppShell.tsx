@@ -7,7 +7,6 @@ import { useI18n } from '@/components/providers/I18nProvider';
 import { useMusicReport } from '@/components/providers/MusicReportProvider';
 import { FloatingBottomBar } from '@/components/yoin/FloatingBottomBar';
 import { LanguageToggle } from '@/components/yoin/LanguageToggle';
-import { MaterialShape } from '@/components/yoin/MaterialShape';
 import { ThemePopover } from '@/components/yoin/ThemePopover';
 import { UserAvatar } from './UserAvatar';
 import { installGlobalClickHaptics } from '@/lib/haptics';
@@ -23,10 +22,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return installGlobalClickHaptics();
   }, []);
 
+  // The landing page at `/` brings its own chrome (no app header / bottom bar).
+  if (pathname === '/') return <>{children}</>;
+
   const subtitle =
-    pathname === '/rankings'
+    pathname === '/app/rankings'
       ? t.shell.subtitles.rankings
-      : pathname.startsWith('/import')
+      : pathname.startsWith('/app/import')
         ? t.shell.subtitles.import
         : pathname === '/design'
           ? t.shell.subtitles.design
@@ -44,14 +46,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <MaterialShape shape="Cookie9Sided" size={38} fill="var(--primary)">
-              <span
-                className="font-rond text-[16px] font-bold"
-                style={{ color: 'var(--onPrimary)' }}
-              >
-                {t.shell.brandGlyph}
-              </span>
-            </MaterialShape>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className="font-rond truncate text-[18px] font-semibold tracking-tight">

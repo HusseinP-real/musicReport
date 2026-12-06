@@ -56,10 +56,12 @@ Always run `npm run typecheck && npm test && npm run build` before committing an
 ## 4. Codebase Architecture Map
 
 ### Pages (`src/app/`)
-- `/` (`src/app/page.tsx`) — Overview dashboard: hero summary, listening stats, time-range filters (`all`, `2026`, `1y`, `90d`, `30d`), persona card, hourly/monthly charts, top tracks/artists/albums previews, NetEase cumulative notice banner.
-- `/rankings` (`src/app/rankings/page.tsx`) — Full ranked lists for tracks, artists, and albums with artwork/metadata.
-- `/import` (`src/app/import/page.tsx`) — File upload parsers + Live Connect cards (`NeteaseConnectCard`, `SpotifyConnectCard`, `AppleMusicConnectCard`) + Local Vault JSON export/import & reset.
-- `/design` (`src/app/design/page.tsx`) — Yoin design system showcase (tokens, expressive shapes, motion, typography).
+- `/` (`src/app/page.tsx` → `src/components/landing/LandingPage.tsx`) — Bilingual landing page (no app chrome; `AppShell` passes `/` through). Hero, platforms, **story demo** (`StoryDeck` + `StoryViewer`: the author's real 2026 report cards from `public/landing/story-0N-*.png`, username removed), features, steps, privacy, CTA. Copy in `src/lib/i18n/landingCopy.ts`. "Get started" → `/app` if the visitor has own data, else `/app/import`.
+- `/app` (`src/app/app/page.tsx`) — Overview dashboard: hero summary, listening stats, time-range filters (`all`, `2026`, `1y`, `90d`, `30d`), persona card, hourly/monthly charts, top tracks/artists/albums previews.
+- `/app/rankings` — Full ranked lists for tracks, artists, and albums with artwork/metadata.
+- `/app/import` — File upload parsers + Live Connect cards + Local Vault JSON export/import & reset. `/app/import/guide` — per-platform export guide (`guideCopy.ts`).
+- `/design` — Yoin design system showcase (tokens, expressive shapes, motion, typography).
+- Old URLs `/rankings`, `/import`, `/import/guide` redirect to `/app/...` (`next.config.ts`).
 
 ### API Routes (`src/app/api/`)
 - **NetEase**: `netease/qr`, `netease/sms`, `netease/status`, `netease/sync`, `netease/logout`

@@ -1,5 +1,5 @@
 /**
- * Copy for the export guide page (`/import/guide`). Kept apart from the main
+ * Copy for the export guide page (`/app/import/guide`). Kept apart from the main
  * dictionary because it is long-form and used by one page only.
  */
 import type { Locale } from './types';
