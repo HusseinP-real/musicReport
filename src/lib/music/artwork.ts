@@ -88,9 +88,16 @@ export function sanitizeArtworkIndex(value: unknown): ArtworkIndex {
   return mergeArtworkIndex(out, value as ArtworkPatch);
 }
 
+/**
+ * Misses cached before this time may stem from an upstream error that was wrongly
+ * cached as "not found" (fixed 2026-12-06), so they are retried once.
+ */
+export const ARTWORK_MISS_EPOCH = Date.UTC(2026, 11, 6, 12);
+
 function needsLookup(entry: ArtworkEntry | undefined, now: number): boolean {
   if (!entry) return true;
   if (entry.url) return false;
+  if (entry.checkedAt < ARTWORK_MISS_EPOCH) return true;
   return now - entry.checkedAt > ARTWORK_MISS_TTL_MS;
 }
 
@@ -173,11 +180,40 @@ export function resolveArtwork(
   index: ArtworkIndex,
   kind: ArtworkKind,
   key: string,
-  trackAlbumKey?: string
+  trackAlbumKey?: string,
+  albumFallback?: AlbumCoverFallback
 ): string | null {
   if (kind === 'artist') return index.artists[key]?.url ?? null;
-  if (kind === 'album') return index.albums[key]?.url ?? null;
-  return index.tracks[key]?.url ?? (trackAlbumKey ? index.albums[trackAlbumKey]?.url ?? null : null);
+  const albumCover = (albumKey: string) =>
+    index.albums[albumKey]?.url ?? albumFallback?.get(looseAlbumKey(albumKey)) ?? null;
+  if (kind === 'album') return albumCover(key);
+  return index.tracks[key]?.url ?? (trackAlbumKey ? albumCover(trackAlbumKey) : null);
+}
+
+/** Album covers keyed loosely, so editions and joint credits share one cover. */
+export type AlbumCoverFallback = Map<string, string>;
+
+/**
+ * `${album}::${artist}` → a key that ignores edition suffixes ("(Deluxe)", "- Single")
+ * and featured artists, e.g. "After Hours (Deluxe)::The Weeknd" ≍ "After Hours::The Weeknd".
+ */
+export function looseAlbumKey(albumKey: string): string {
+  const idx = albumKey.lastIndexOf('::');
+  const album = idx >= 0 ? albumKey.slice(0, idx) : albumKey;
+  const artist = idx >= 0 ? albumKey.slice(idx + 2) : '';
+  return `${normalizeForMatch(album)}::${normalizeForMatch(primaryArtist(artist))}`;
+}
+
+export function buildAlbumCoverFallback(index: ArtworkIndex): AlbumCoverFallback {
+  const out: AlbumCoverFallback = new Map();
+  for (const [key, entry] of Object.entries(index.albums)) {
+    if (!entry.url) continue;
+    const loose = looseAlbumKey(key);
+    // Skip names that normalize to nothing (e.g. "- (Deluxe)") to avoid false matches.
+    if (loose.startsWith('::') || loose.endsWith('::')) continue;
+    if (!out.has(loose)) out.set(loose, entry.url);
+  }
+  return out;
 }
 
 /** Split "A, B" / "A / B" / "A feat. B" / "A & B" and return the primary artist. */

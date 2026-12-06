@@ -9,6 +9,7 @@ import {
   emptyArtworkIndex,
   mergeArtworkIndex,
   resolveArtwork,
+  buildAlbumCoverFallback,
   sanitizeArtworkIndex,
   type ArtworkIndex,
   type ArtworkKind,
@@ -552,11 +553,19 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     return out;
   }, [records]);
 
+  const albumCoverFallback = useMemo(() => buildAlbumCoverFallback(artwork), [artwork]);
+
   const artworkFor = useCallback(
     (kind: ArtworkKind, key: string) => {
-      return resolveArtwork(artwork, kind, key, kind === 'track' ? trackAlbumKeys.get(key) : undefined);
+      return resolveArtwork(
+        artwork,
+        kind,
+        key,
+        kind === 'track' ? trackAlbumKeys.get(key) : undefined,
+        albumCoverFallback
+      );
     },
-    [artwork, trackAlbumKeys]
+    [albumCoverFallback, artwork, trackAlbumKeys]
   );
 
   const neteaseAggregates = useMemo(() => deriveNeteaseAggregates(neteaseHistory), [neteaseHistory]);

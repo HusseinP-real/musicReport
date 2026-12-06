@@ -170,7 +170,9 @@ export async function lookupArtistPhoto(artist: string): Promise<LookupHit> {
   const dzUrl = deezerImage(dzHit?.picture_xl ?? dzHit?.picture_big);
   if (dzUrl) return { url: dzUrl, origin: 'deezer' };
 
-  return { url: null, failed: result === undefined && deezer === undefined };
+  // Cache a miss only when every upstream answered: a NetEase risk-control error or a
+  // Deezer timeout must not hide a known artist's photo for a week.
+  return { url: null, failed: result === undefined || deezer === undefined };
 }
 
 export async function lookupAlbumCover(album: string, artist: string): Promise<LookupHit> {
@@ -188,7 +190,7 @@ export async function lookupAlbumCover(album: string, artist: string): Promise<L
   const itHit = itunes?.find((r) => sameName(r.collectionName, album) && artistMatches(r.artistName, artist));
   const itUrl = itunesImage(itHit?.artworkUrl100);
   if (itUrl) return { url: itUrl, origin: 'itunes' };
-  return { url: null, failed: netease === undefined && itunes === undefined };
+  return { url: null, failed: netease === undefined || itunes === undefined };
 }
 
 /** For tracks whose album is unknown: find the song, then its album cover. */
@@ -206,7 +208,7 @@ export async function lookupTrackCover(track: string, artist: string): Promise<L
   if (song?.album?.name) {
     return lookupAlbumCover(song.album.name, artist);
   }
-  return { url: null, failed: itunes === undefined && songs === undefined };
+  return { url: null, failed: itunes === undefined || songs === undefined };
 }
 
 /** Run async jobs with a small concurrency cap (be polite to upstreams). */

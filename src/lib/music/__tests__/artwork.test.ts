@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ARTWORK_MISS_EPOCH,
   ARTWORK_MISS_TTL_MS,
+  buildAlbumCoverFallback,
   collectArtworkLookups,
   emptyArtworkIndex,
   isAllowedArtworkUrl,
@@ -238,5 +240,50 @@ describe('server lookup matching (mocked upstreams)', () => {
 
     expect(await lookupArtistPhoto('Anyone')).toEqual({ url: null, failed: true });
     expect(await lookupAlbumCover('Album', 'Anyone')).toEqual({ url: null, failed: true });
+  });
+
+  it('does not cache a miss when only one upstream errored', async () => {
+    vi.doMock('@/lib/netease/weapi', () => ({
+      weapiPost: vi.fn(async () => {
+        throw new Error('risk control');
+      }),
+    }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ data: [], results: [] })));
+    const { lookupArtistPhoto, lookupAlbumCover } = await import('@/lib/artwork/lookup');
+
+    expect(await lookupArtistPhoto('Charlie Puth')).toEqual({ url: null, failed: true });
+    expect(await lookupAlbumCover('CHARLIE', 'Charlie Puth')).toEqual({ url: null, failed: true });
+  });
+});
+
+describe('artwork fallbacks across editions and stale misses', () => {
+  it('lets a track borrow the cover of another edition of its album', () => {
+    const index = mergeArtworkIndex(emptyArtworkIndex(), {
+      albums: {
+        'After Hours::The Weeknd': { url: COVER, checkedAt: NOW },
+        '- (Deluxe)::Ed Sheeran': { url: PHOTO, checkedAt: NOW },
+      },
+    });
+    const fallback = buildAlbumCoverFallback(index);
+    expect(resolveArtwork(index, 'track', 'After Hours::The Weeknd', 'After Hours (Deluxe)::The Weeknd', fallback)).toBe(COVER);
+    expect(resolveArtwork(index, 'album', 'After Hours - Single::The Weeknd & Someone', undefined, fallback)).toBe(COVER);
+    // Names that normalize to nothing never match each other.
+    expect(resolveArtwork(index, 'album', '+ (Deluxe)::Ed Sheeran', undefined, fallback)).toBeNull();
+    expect(resolveArtwork(index, 'track', 'X::The Weeknd', 'Starboy::The Weeknd', fallback)).toBeNull();
+  });
+
+  it('retries misses cached before the miss epoch', () => {
+    const index = mergeArtworkIndex(emptyArtworkIndex(), {
+      artists: {
+        Old: { url: null, checkedAt: ARTWORK_MISS_EPOCH - 1 },
+        Fresh: { url: null, checkedAt: ARTWORK_MISS_EPOCH + 1 },
+      },
+    });
+    const req = collectArtworkLookups(
+      { artists: [{ name: 'Old' }, { name: 'Fresh' }], albums: [], tracks: [] },
+      index,
+      ARTWORK_MISS_EPOCH + 2
+    );
+    expect(req.artists).toEqual(['Old']);
   });
 });
