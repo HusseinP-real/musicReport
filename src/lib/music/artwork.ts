@@ -11,7 +11,7 @@
  */
 
 export type ArtworkKind = 'artist' | 'album' | 'track';
-export type ArtworkOrigin = 'netease' | 'spotify' | 'apple_music' | 'itunes';
+export type ArtworkOrigin = 'netease' | 'spotify' | 'apple_music' | 'itunes' | 'deezer';
 
 export interface ArtworkEntry {
   url: string | null;
@@ -30,7 +30,7 @@ export type ArtworkPatch = Partial<Record<keyof ArtworkIndex, Record<string, Art
 /** Retry "not found" lookups after a week (new artist photos, better matches). */
 export const ARTWORK_MISS_TTL_MS = 7 * 86_400_000;
 
-const ALLOWED_HOST_SUFFIXES = ['music.126.net', 'mzstatic.com', 'scdn.co', 'spotifycdn.com'];
+const ALLOWED_HOST_SUFFIXES = ['music.126.net', 'mzstatic.com', 'scdn.co', 'spotifycdn.com', 'dzcdn.net'];
 
 export function emptyArtworkIndex(): ArtworkIndex {
   return { artists: {}, albums: {}, tracks: {} };

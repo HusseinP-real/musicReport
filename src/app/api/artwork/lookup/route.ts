@@ -72,11 +72,13 @@ export async function POST(request: Request) {
 
   const now = Date.now();
   const hits = await mapWithConcurrency(jobs, CONCURRENCY, (job) =>
-    job.run().catch((): LookupHit => ({ url: null }))
+    job.run().catch((): LookupHit => ({ url: null, failed: true }))
   );
 
   const artwork: Required<ArtworkPatch> = { artists: {}, albums: {}, tracks: {} };
   jobs.forEach((job, idx) => {
+    // Upstream errors are left out so the client retries later instead of caching a week-long miss.
+    if (hits[idx].failed) return;
     artwork[job.bucket][job.key] = { url: hits[idx].url, origin: hits[idx].origin, checkedAt: now };
   });
 

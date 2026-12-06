@@ -228,7 +228,9 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       neteaseHistory.length > 0 ||
       Boolean(appleMusicSnapshot) ||
       Boolean(spotifySnapshot) ||
-      Boolean(neteaseSnapshot);
+      Boolean(neteaseSnapshot) ||
+      // Keep looked-up covers / artist photos (demo included) so they are not re-fetched every visit.
+      Object.keys(artwork.artists).length + Object.keys(artwork.albums).length + Object.keys(artwork.tracks).length > 0;
 
     if (!hasAnyState) {
       void clearBrowserState();
@@ -552,10 +554,9 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
 
   const artworkFor = useCallback(
     (kind: ArtworkKind, key: string) => {
-      if (isDemo) return null; // The demo keeps its original shape avatars.
       return resolveArtwork(artwork, kind, key, kind === 'track' ? trackAlbumKeys.get(key) : undefined);
     },
-    [artwork, isDemo, trackAlbumKeys]
+    [artwork, trackAlbumKeys]
   );
 
   const neteaseAggregates = useMemo(() => deriveNeteaseAggregates(neteaseHistory), [neteaseHistory]);
@@ -626,12 +627,12 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
       });
   }, [hydrated, spotifySnapshot]);
 
-  // Fill in covers / artist photos for top entities that have none (mainly file
-  // imports). Never runs for the demo. Misses are cached for a week, so this
-  // settles quickly instead of re-querying on every render.
+  // Fill in covers / artist photos for top entities that have none (file imports
+  // and the demo, whose names are real artists). Genuine misses are cached for a
+  // week, so this settles quickly instead of re-querying on every render.
   const artworkLookupBusy = useRef(false);
   useEffect(() => {
-    if (!hydrated || isDemo || artworkLookupBusy.current) return;
+    if (!hydrated || artworkLookupBusy.current) return;
 
     const request = collectArtworkLookups(
       {
@@ -661,7 +662,7 @@ export function MusicReportProvider({ children }: { children: React.ReactNode })
     }, 800);
 
     return () => window.clearTimeout(timer);
-  }, [artwork, hydrated, isDemo, report, trackAlbumKeys]);
+  }, [artwork, hydrated, report, trackAlbumKeys]);
 
   const value = useMemo<MusicReportContextValue>(
     () => ({

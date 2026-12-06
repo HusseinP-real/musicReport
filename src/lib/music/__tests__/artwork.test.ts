@@ -23,6 +23,7 @@ describe('artwork index helpers', () => {
     expect(isAllowedArtworkUrl(COVER)).toBe(true);
     expect(isAllowedArtworkUrl('https://is1-ssl.mzstatic.com/x/600x600bb.jpg')).toBe(true);
     expect(isAllowedArtworkUrl(PHOTO)).toBe(true);
+    expect(isAllowedArtworkUrl('https://cdn-images.dzcdn.net/images/artist/a/1000x1000.jpg')).toBe(true);
     expect(isAllowedArtworkUrl('http://p3.music.126.net/a.jpg')).toBe(false);
     expect(isAllowedArtworkUrl('https://evil.example.com/a.jpg')).toBe(false);
     expect(isAllowedArtworkUrl('https://music.126.net.evil.com/a.jpg')).toBe(false);
@@ -198,5 +199,44 @@ describe('server lookup matching (mocked upstreams)', () => {
     expect((await lookupArtistPhoto('No Photo')).url).toBeNull();
     expect((await lookupArtistPhoto('Unknown Person')).url).toBeNull();
     expect((await lookupAlbumCover('Anything', 'Anyone')).url).toBeNull();
+  });
+
+  it('falls back to a Deezer artist photo when NetEase has no exact match', async () => {
+    vi.doMock('@/lib/netease/weapi', () => ({
+      weapiPost: vi.fn(async () => ({ data: { code: 200, result: { artists: [] } } })),
+    }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      const q = new URL(url).searchParams.get('q');
+      const data =
+        q === 'Carly Rae Jepsen'
+          ? [
+              { name: 'Carly Rae Jepsen Tribute', picture_xl: 'https://cdn-images.dzcdn.net/images/artist/wrong/1000x1000.jpg' },
+              { name: 'Carly Rae Jepsen', picture_xl: 'https://cdn-images.dzcdn.net/images/artist/crj/1000x1000.jpg' },
+            ]
+          : [{ name: 'Faceless', picture_xl: 'https://cdn-images.dzcdn.net/images/artist//1000x1000.jpg' }];
+      return new Response(JSON.stringify({ data }));
+    });
+    const { lookupArtistPhoto } = await import('@/lib/artwork/lookup');
+
+    expect(await lookupArtistPhoto('Carly Rae Jepsen')).toEqual({
+      url: 'https://cdn-images.dzcdn.net/images/artist/crj/1000x1000.jpg',
+      origin: 'deezer',
+    });
+    // Deezer's blank placeholder is not a photo, and a clean "not found" is a real miss.
+    expect(await lookupArtistPhoto('Faceless')).toEqual({ url: null, failed: false });
+  });
+
+  it('flags lookups as failed (not a miss) when every upstream errors', async () => {
+    vi.doMock('@/lib/netease/weapi', () => ({
+      weapiPost: vi.fn(async () => {
+        throw new Error('risk control');
+      }),
+    }));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    const { lookupArtistPhoto, lookupAlbumCover } = await import('@/lib/artwork/lookup');
+
+    expect(await lookupArtistPhoto('Anyone')).toEqual({ url: null, failed: true });
+    expect(await lookupAlbumCover('Album', 'Anyone')).toEqual({ url: null, failed: true });
   });
 });
