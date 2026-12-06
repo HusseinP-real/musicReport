@@ -148,6 +148,8 @@ export default function OverviewPage() {
     [report.persona.id, locale]
   );
 
+  const denseTrend = report.monthlyTrend.length > 18;
+
   const maxMonthlyVal = useMemo(() => {
     const vals = report.monthlyTrend.map((m) => (trendMetric === 'minutes' ? m.totalMinutes : m.playCount));
     return Math.max(1, ...vals);
@@ -553,7 +555,7 @@ export default function OverviewPage() {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Monthly Trend Pill Chart */}
         <div
-          className="rounded-[24px] p-5 lg:col-span-7"
+          className="min-w-0 overflow-hidden rounded-[24px] p-5 lg:col-span-7"
           style={{ background: 'var(--surfaceContainerLow)' }}
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -591,9 +593,18 @@ export default function OverviewPage() {
           </div>
 
           {report.monthlyTrend.length > 0 ? (
-            <div className="flex h-48 items-end gap-1 pt-4 sm:gap-2">
+            <div
+              className={`flex h-48 min-w-0 items-end pt-4 ${denseTrend ? 'gap-[2px]' : 'gap-1 sm:gap-2'}`}
+            >
               {report.monthlyTrend.map((m, idx) => {
                 const value = trendMetric === 'minutes' ? m.totalMinutes : m.playCount;
+                // Long histories (e.g. multi-year Apple Music exports) would overflow the card
+                // if every month got a label, so dense charts only label each January with its year.
+                const monthLabel = denseTrend
+                  ? m.monthKey.endsWith('-01')
+                    ? m.monthKey.slice(0, 4)
+                    : ''
+                  : formatMonthLabel(m.monthKey, locale);
                 const heightPct = value === 0 ? 5 : Math.max(8, Math.round((value / maxMonthlyVal) * 100));
                 const isActive =
                   hoveredMonthIdx !== null
@@ -609,7 +620,8 @@ export default function OverviewPage() {
                       triggerHaptic('selection');
                       setHoveredMonthIdx(idx);
                     }}
-                    className="group flex h-full flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 sm:gap-2"
+                    aria-label={m.monthKey}
+                    className="group flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 sm:gap-2"
                   >
                     <motion.div
                       initial={{ scaleY: 0 }}
@@ -628,13 +640,13 @@ export default function OverviewPage() {
                       }}
                     />
                     <span
-                      className="tabular-nums text-[9px] sm:text-[11px]"
+                      className={`tabular-nums text-[9px] sm:text-[11px] ${denseTrend ? 'h-[14px] overflow-visible whitespace-nowrap' : ''}`}
                       style={{
                         color: isActive ? 'var(--onSurface)' : 'var(--onSurfaceVariant)',
                         fontWeight: isActive ? 600 : 400,
                       }}
                     >
-                      {formatMonthLabel(m.monthKey, locale)}
+                      {monthLabel}
                     </span>
                   </button>
                 );

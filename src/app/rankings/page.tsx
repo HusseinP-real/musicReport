@@ -256,11 +256,14 @@ export default function RankingsPage() {
                 {t.rankings.sharePrefix} {selectedEntity.sharePercent}%
               </span>
             </div>
-            <div className="flex h-16 items-end gap-1.5">
+            <div
+              className={`flex h-16 min-w-0 items-end ${detail.monthlySeries.length > 18 ? 'gap-[2px]' : 'gap-1.5'}`}
+            >
               {(() => {
                 const maxM = Math.max(1, ...detail.monthlySeries.map((s) => s.minutes));
+                const dense = detail.monthlySeries.length > 18;
                 return detail.monthlySeries.map((s) => (
-                  <div key={s.monthKey} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  <div key={s.monthKey} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
                     <div
                       className="w-full max-w-[16px] rounded-full"
                       style={{
@@ -273,8 +276,15 @@ export default function RankingsPage() {
                       }}
                       title={`${s.monthKey}: ${s.minutes.toLocaleString()}m (${s.plays.toLocaleString()} ${t.overview.playsUnit})`}
                     />
-                    <span className="text-[10px]" style={{ color: 'var(--onSurfaceVariant)' }}>
-                      {formatMonthLabel(s.monthKey, locale)}
+                    <span
+                      className={`text-[10px] ${dense ? 'h-[14px] whitespace-nowrap' : ''}`}
+                      style={{ color: 'var(--onSurfaceVariant)' }}
+                    >
+                      {dense
+                        ? s.monthKey.endsWith('-01')
+                          ? s.monthKey.slice(0, 4)
+                          : ''
+                        : formatMonthLabel(s.monthKey, locale)}
                     </span>
                   </div>
                 ));

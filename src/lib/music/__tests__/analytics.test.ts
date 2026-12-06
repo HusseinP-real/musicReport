@@ -119,4 +119,27 @@ describe('MusicReport analytics engine', () => {
     expect(report2026.totalMinutes).toBe(7); // (180 + 240)s = 420s = 7m
     expect(report2026.topArtists[0].name).toBe('Artist B');
   });
+
+  it('keeps plays with no known artist out of the artist ranking', () => {
+    const at = new Date(2026, 5, 1, 12).getTime();
+    const mk = (id: string, artistName: string): PlayRecord => ({
+      id,
+      trackName: `Song ${id}`,
+      artistName,
+      albumName: 'Album',
+      playedAt: at,
+      msPlayed: 200_000,
+      source: 'apple_music',
+      skipped: false,
+    });
+    const report = buildMusicReport(
+      [mk('a', '未知艺人'), mk('b', '未知艺人'), mk('c', '未知艺人'), mk('d', 'Charlie Puth')],
+      undefined,
+      at
+    );
+    expect(report.totalPlays).toBe(4);
+    expect(report.topTracks).toHaveLength(4);
+    expect(report.topArtists.map((a) => a.name)).toEqual(['Charlie Puth']);
+    expect(report.monthlyTrend[0].uniqueArtists).toBe(1);
+  });
 });

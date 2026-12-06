@@ -97,6 +97,14 @@ function needsLookup(entry: ArtworkEntry | undefined, now: number): boolean {
 const PLACEHOLDER_ALBUM = /^(未知专辑|unknown album|unknown)$/i;
 
 /** Parsers fill missing albums with placeholders; those can't be searched as albums. */
+const PLACEHOLDER_ARTIST = /^(未知艺人|未知歌手|unknown artist|unknown)$/i;
+
+/** Placeholder artist names that parsers emit when a source has no artist (e.g. Apple Play Activity). */
+export function isPlaceholderArtist(artistName: string): boolean {
+  const a = artistName.trim();
+  return !a || PLACEHOLDER_ARTIST.test(a);
+}
+
 export function isPlaceholderAlbum(albumName: string, artistName: string): boolean {
   const a = albumName.trim();
   return !a || PLACEHOLDER_ALBUM.test(a) || a === `${artistName} · 单曲集`;

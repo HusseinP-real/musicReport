@@ -12,7 +12,7 @@ import type {
   SourceBreakdownItem,
   WeekdayBucket,
 } from './types';
-import { isPlaceholderAlbum } from './artwork';
+import { isPlaceholderAlbum, isPlaceholderArtist } from './artwork';
 import { creditedArtists, normalizeAlbumKey, normalizeArtistKey, normalizeTrackKey, soloArtistKeys } from './trackKey';
 
 /** A skip only counts as a play once this much of the track was heard (the usual 30-second stream rule). */
@@ -334,7 +334,8 @@ export function buildMusicReport(
   ) => {
     upsert(trackMap, normalizeTrackKey(trackName, artistName), trackName, artistName, `${trackName}::${artistName}`, plays, attempts, ms, skipped, first, last, source);
     // Joint credits count in full for each artist (so artist shares can sum past 100%).
-    for (const artist of creditedArtists(artistName, soloArtists)) {
+    // Plays with no known artist (e.g. Apple Play Activity) count for tracks only, never as an "artist".
+    for (const artist of isPlaceholderArtist(artistName) ? [] : creditedArtists(artistName, soloArtists)) {
       upsert(artistMap, normalizeArtistKey(artist), artist, '艺人', artist, plays, attempts, ms, skipped, first, last, source);
     }
     // Plays without a known album (e.g. YouTube Music) count for tracks/artists only.
@@ -352,7 +353,7 @@ export function buildMusicReport(
     const monthEntry = monthMap.get(monthKey) ?? { playCount: 0, totalMs: 0, artists: new Set<string>() };
     monthEntry.playCount += plays;
     monthEntry.totalMs += ms;
-    if (plays > 0) monthEntry.artists.add(normalizeArtistKey(artistName));
+    if (plays > 0 && !isPlaceholderArtist(artistName)) monthEntry.artists.add(normalizeArtistKey(artistName));
     monthMap.set(monthKey, monthEntry);
   };
 
