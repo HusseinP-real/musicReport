@@ -65,6 +65,7 @@ Always run `npm run typecheck && npm test && npm run build` before committing an
 - **NetEase**: `netease/qr`, `netease/sms`, `netease/status`, `netease/sync`, `netease/logout`
 - **Spotify**: `spotify/login`, `spotify/callback`, `spotify/status`, `spotify/sync`, `spotify/logout`
 - **Apple Music**: `apple-music/token` (ES256 JWT minting for MusicKit JS)
+- **Artwork**: `artwork/lookup` (cover/photo search), `artwork/image` (same-origin image proxy for share posters)
 
 ### Core Libraries (`src/lib/`)
 - `music/` — Core domain types (`types.ts`), analytics engine (`analytics.ts`), multi-platform file parsers (`parsers.ts`), and Apple Music Replay 2026 demo dataset (`demoData.ts`).
@@ -75,6 +76,7 @@ Always run `npm run typecheck && npm test && npm run build` before committing an
 - `server/sessionCookie.ts` — AES-256-GCM stateless HttpOnly cookie helpers.
 - `i18n/` — `dictionaries.ts` (`zh` & `en`), `types.ts`.
 - `haptics.ts` — Linear motor / vibration haptic feedback utilities.
+- `share/` — Story posters from the Figma "Story · 9:16 Set" / "Reflows" pages: `formats.ts` (platform → 9:16 / 4:5 / 3:4 / 1:1 + safe areas), `storyCards.ts` (MusicReport → card list, pure), `renderCard.ts` (Canvas 2D drawing), `copy.ts` (zh/en), `icons.ts` (generated from `vendor/yoin-symbols/svg`). UI: `src/components/share/ShareSheet.tsx`; remote covers go through `/api/artwork/image` (allowlisted CDN proxy) so the canvas can be exported.
 
 ### State & Design System (`src/components/`, `src/design/`)
 - `src/components/providers/MusicReportProvider.tsx` — Central client state: IndexedDB hydration, demo vs. live dataset switching, filter state, `reportReferenceNow`, and memoized `MusicReport` computation.

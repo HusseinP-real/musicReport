@@ -22,6 +22,7 @@ import { useMusicReport } from '@/components/providers/MusicReportProvider';
 import { useYoinTheme } from '@/components/providers/YoinThemeProvider';
 import { EntityArtwork } from '@/components/report/EntityArtwork';
 import { ReportFilterChips } from '@/components/report/ReportFilterChips';
+import { ShareButton } from '@/components/share/ShareSheet';
 import { MaterialShape, ShapeBadge } from '@/components/yoin/MaterialShape';
 import { YoinMotion } from '@/design/motion';
 import { cardPaletteForKey, getServiceTone } from '@/design/palette';
@@ -206,6 +207,7 @@ export default function OverviewPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <ShareButton />
           <Link
             href="/import"
             onClick={() => triggerHaptic('medium')}
