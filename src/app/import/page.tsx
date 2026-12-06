@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Close,
   Database,
@@ -264,6 +266,15 @@ export default function ImportPage() {
         <p className="mt-1 text-[14px]" style={{ color: 'var(--onSurfaceVariant)' }}>
           {t.importPage.subtitle}
         </p>
+        <Link
+          href="/import/guide"
+          className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium"
+          style={{ background: 'var(--secondaryContainer)', color: 'var(--onSecondaryContainer)' }}
+        >
+          <Info size={16} className="shrink-0" />
+          <span className="min-w-0">{t.importPage.guideBanner}</span>
+          <ChevronRight size={16} className="shrink-0" />
+        </Link>
       </section>
 
       {/* Yoin Service Selector Cards Row (tap to expand platform login card below) */}
@@ -323,6 +334,17 @@ export default function ImportPage() {
                     </span>
                   </MaterialShape>
                   <div className="flex flex-col items-end gap-1">
+                    {card.id === 'netease' ? (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          background: 'var(--surfaceContainerHighest)',
+                          color: 'var(--onSurfaceVariant)',
+                        }}
+                      >
+                        {t.importPage.cardExperimentalTag}
+                      </span>
+                    ) : null}
                     {isLiveConnected ? (
                       <span
                         className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
@@ -770,7 +792,19 @@ export default function ImportPage() {
       </SegmentedList>
 
       {/* Platform Export Instructions */}
-      <SegmentedList title={t.importPage.guidesTitle}>
+      <SegmentedList
+        title={t.importPage.guidesTitle}
+        action={
+          <Link
+            href="/import/guide"
+            className="inline-flex items-center gap-0.5 text-[13px] font-medium"
+            style={{ color: 'var(--primary)' }}
+          >
+            {t.importPage.guideFullLink}
+            <ChevronRight size={15} />
+          </Link>
+        }
+      >
         {(
           [
             {
@@ -818,6 +852,14 @@ export default function ImportPage() {
                   style={{ color: 'var(--onSurfaceVariant)' }}
                 >
                   {guide.steps}
+                  <Link
+                    href={`/import/guide#guide-${guide.id.replace('_', '-')}`}
+                    className="mt-2 flex w-fit items-center gap-0.5 font-medium"
+                    style={{ color: 'var(--primary)' }}
+                  >
+                    {t.importPage.guideFullLink}
+                    <ChevronRight size={14} />
+                  </Link>
                 </div>
               ) : null}
             </div>

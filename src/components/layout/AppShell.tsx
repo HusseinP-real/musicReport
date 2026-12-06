@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const subtitle =
     pathname === '/rankings'
       ? t.shell.subtitles.rankings
-      : pathname === '/import'
+      : pathname.startsWith('/import')
         ? t.shell.subtitles.import
         : pathname === '/design'
           ? t.shell.subtitles.design

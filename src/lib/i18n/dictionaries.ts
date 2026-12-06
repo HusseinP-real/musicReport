@@ -161,6 +161,7 @@ export interface Dictionary {
     cardTapToConnect: string;
     cardTapToCollapse: string;
     cardConnectedTag: string;
+    cardExperimentalTag: string;
     cardLocalHint: string;
     collapsePanelBtn: string;
     vaultTitle: string;
@@ -215,6 +216,8 @@ export interface Dictionary {
     builtInBadge: string;
     removeSourceAriaPrefix: string;
     guidesTitle: string;
+    guideFullLink: string;
+    guideBanner: string;
     guides: {
       spotifyTitle: string;
       spotifySteps: string;
@@ -450,7 +453,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       cardDescriptions: {
         spotify: '支持完整扩展历史与账户标准历史 JSON',
         apple_music: '支持 Apple 隐私门户导出的完整压缩包（每日播放记录 + 资料库专辑）',
-        netease: '支持网易云听歌记录导出 JSON 或表格 CSV',
+        netease: '暂无官方导出，可按通用模板整理 CSV / JSON 导入',
         youtube_music: '支持 Google Takeout 导出的观看记录（JSON 或 HTML）',
         custom: '支持任意包含歌名、艺人、时长、时间的本地记录',
       },
@@ -572,6 +575,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       cardTapToConnect: '点击登录同步',
       cardTapToCollapse: '收起登录卡片',
       cardConnectedTag: '已连接',
+      cardExperimentalTag: '实验功能',
       cardLocalHint: '下方上传文件',
       collapsePanelBtn: '收起面板',
       vaultTitle: '浏览器本地保险库 (Local-First)',
@@ -629,6 +633,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       builtInBadge: '内置演示',
       removeSourceAriaPrefix: '移除',
       guidesTitle: '各平台听歌数据导出指南',
+      guideFullLink: '完整图文教程',
+      guideBanner: '第一次导入？先看看怎么从 Spotify、Apple Music、YouTube Music 拿到数据',
       guides: {
         spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
         spotifySteps:
@@ -884,7 +890,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       cardDescriptions: {
         spotify: 'Supports Extended Streaming History & Account Data JSON',
         apple_music: 'Supports the full Apple Privacy Portal export (daily play history + library albums)',
-        netease: 'Supports NetEase Cloud listening history JSON or CSV tables',
+        netease: 'No official export; fill in the generic CSV / JSON template',
         youtube_music: 'Supports Google Takeout watch history (JSON or HTML)',
         custom: 'Supports any file with track, artist, duration, and timestamp',
       },
@@ -1006,6 +1012,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       cardTapToConnect: 'Tap to sign in',
       cardTapToCollapse: 'Hide sign-in',
       cardConnectedTag: 'Connected',
+      cardExperimentalTag: 'Experimental',
       cardLocalHint: 'Drop files below',
       collapsePanelBtn: 'Close panel',
       vaultTitle: 'Browser Local Vault (Local-First)',
@@ -1063,6 +1070,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       builtInBadge: 'Built-in Demo',
       removeSourceAriaPrefix: 'Remove',
       guidesTitle: 'Platform Export Guides',
+      guideFullLink: 'Full guide',
+      guideBanner: 'First time? See how to get your data out of Spotify, Apple Music and YouTube Music',
       guides: {
         spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
         spotifySteps:
