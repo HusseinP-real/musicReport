@@ -201,6 +201,8 @@ export interface Dictionary {
     detectedFormatPrefix: string;
     skippedRowsPrefix: string;
     skippedRowsSuffix: string;
+    /** Translations for parser warning codes (other warnings are shown as-is). */
+    parserWarnings: Record<string, string>;
     samplesHeading: string;
     csvSampleLabel: string;
     jsonSampleLabel: string;
@@ -440,14 +442,14 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       cardFormats: {
         spotify: 'Streaming_History_Audio_*.json / StreamingHistory*.json',
-        apple_music: 'Apple Music Play Activity.csv',
+        apple_music: 'Apple 隐私导出 .zip（整包拖入）',
         netease: 'JSON / CSV（含中英文字段自动识别）',
         youtube_music: 'Google Takeout .zip / watch-history.json',
         custom: '通用 CSV / JSON',
       },
       cardDescriptions: {
         spotify: '支持完整扩展历史与账户标准历史 JSON',
-        apple_music: '支持 Apple 隐私门户导出的 CSV 播放活动表',
+        apple_music: '支持 Apple 隐私门户导出的完整压缩包（每日播放记录 + 资料库专辑）',
         netease: '支持网易云听歌记录导出 JSON 或表格 CSV',
         youtube_music: '支持 Google Takeout 导出的观看记录（JSON 或 HTML）',
         custom: '支持任意包含歌名、艺人、时长、时间的本地记录',
@@ -610,6 +612,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       detectedFormatPrefix: '识别格式：',
       skippedRowsPrefix: '已跳过',
       skippedRowsSuffix: '条无效行',
+      parserWarnings: {
+        apple_no_artist:
+          '这个 Apple Music 文件不含歌手名（新版导出已去掉该列）。请直接导入整个 Apple 导出压缩包，或其中的「Apple Music - Play History Daily Tracks.csv」。',
+        apple_no_library: '没有找到资料库文件，专辑排行会缺失；直接导入整个 Apple 导出压缩包即可补全。',
+      },
       samplesHeading: '手头暂时没有导出文件？试试示例数据',
       csvSampleLabel: 'CSV 示例模板',
       jsonSampleLabel: 'JSON 示例模板',
@@ -626,9 +633,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
         spotifySteps:
           '登录 spotify.com/account/privacy → 请求 "Extended streaming history"（或 "Account data"）→ 点确认邮件 → 收到下载邮件后，把 zip 直接拖入上方导入区即可（无需解压）。',
-        appleTitle: 'Apple Music · 隐私门户 Play Activity',
+        appleTitle: 'Apple Music · 隐私门户数据导出',
         appleSteps:
-          '登录 privacy.apple.com → 选择「请求获取您的数据副本」→ 勾选「Apple 媒体服务信息」→ 下载后把 zip 直接拖入上方导入区（会自动找到里面的 Play Activity.csv）。',
+          '登录 privacy.apple.com → 选择「请求获取您的数据副本」→ 勾选「Apple 媒体服务信息」→ 下载后把 zip 直接拖入上方导入区（无需解压，会自动读取里面的每日播放记录和资料库专辑）。',
         neteaseTitle: '网易云音乐 · 本地导出或自定义整理表',
         neteaseSteps:
           '支持导入通过第三方备份工具导出的 JSON / CSV 文件（自动识别 songName / 歌曲名、artistName / 歌手、albumName / 专辑、playedAt / 播放时间、durationMs / 时长、playCount / 播放次数）。',
@@ -869,14 +876,14 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       cardFormats: {
         spotify: 'Streaming_History_Audio_*.json / StreamingHistory*.json',
-        apple_music: 'Apple Music Play Activity.csv',
+        apple_music: 'Apple privacy export .zip (drop it whole)',
         netease: 'JSON / CSV (auto-detects EN & ZH headers)',
         youtube_music: 'Google Takeout .zip / watch-history.json',
         custom: 'Generic CSV / JSON',
       },
       cardDescriptions: {
         spotify: 'Supports Extended Streaming History & Account Data JSON',
-        apple_music: 'Supports Apple Privacy Portal CSV Play Activity exports',
+        apple_music: 'Supports the full Apple Privacy Portal export (daily play history + library albums)',
         netease: 'Supports NetEase Cloud listening history JSON or CSV tables',
         youtube_music: 'Supports Google Takeout watch history (JSON or HTML)',
         custom: 'Supports any file with track, artist, duration, and timestamp',
@@ -1039,6 +1046,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       detectedFormatPrefix: 'Format: ',
       skippedRowsPrefix: 'skipped',
       skippedRowsSuffix: 'invalid rows',
+      parserWarnings: {
+        apple_no_artist:
+          'This Apple Music file has no artist names (newer exports dropped that column). Import the whole Apple export zip, or “Apple Music - Play History Daily Tracks.csv” from it.',
+        apple_no_library: 'No library file found, so album rankings will be missing. Import the whole Apple export zip to fill them in.',
+      },
       samplesHeading: 'No export files on hand? Try a sample dataset',
       csvSampleLabel: 'CSV Sample Template',
       jsonSampleLabel: 'JSON Sample Template',
@@ -1055,9 +1067,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         spotifyTitle: 'Spotify · Extended Streaming History / Account Data',
         spotifySteps:
           'Sign in at spotify.com/account/privacy → request "Extended streaming history" (or "Account data") → confirm the email → when the download arrives, drop the zip above as-is (no need to extract).',
-        appleTitle: 'Apple Music · Privacy Portal Play Activity',
+        appleTitle: 'Apple Music · Privacy Portal data export',
         appleSteps:
-          'Sign in at privacy.apple.com → choose "Request a copy of your data" → check "Apple Media Services information" → drop the downloaded zip above (Play Activity.csv is found automatically).',
+          'Sign in at privacy.apple.com → choose "Request a copy of your data" → check "Apple Media Services information" → drop the downloaded zip above (no need to unzip — daily play history and library albums are read automatically).',
         neteaseTitle: 'NetEase Cloud Music · Local JSON or CSV Exports',
         neteaseSteps:
           'Supports JSON or CSV exports from backup scripts (automatically matches songName/歌曲名, artistName/歌手, albumName/专辑, playedAt/播放时间, durationMs/时长, playCount/播放次数).',

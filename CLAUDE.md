@@ -117,11 +117,15 @@ Latest commit on `main`: **`40b766b`** (clean working tree, synced with `origin/
    - `user/record` only returns cumulative `allData` + rolling 7-day `weekData`. Each sync appends a `NeteaseCountSnapshot` to `neteaseHistory` (`src/lib/netease/history.ts`); `deriveNeteaseAggregates` turns consecutive snapshots into delta aggregates. Changing derivation logic re-applies to all cached history automatically — no re-sync needed.
    - v1 saves (NetEase as fake-timestamped PlayRecords) are migrated by `migratePersistedState`, which drops them and triggers one silent NetEase re-sync.
    - Cross-platform merging uses `src/lib/music/trackKey.ts` (normalized title + primary artist).
-3. **Demo vs. Live Reference Clock**:
+3. **Skips and joint credits** (`analytics.ts`):
+   - A `skipped` record is a play only if `msPlayed >= 30s` (`countsAsPlay`); shorter skips feed skip / completion rates only. Apple Daily Tracks emits its skips as `skipped` records with 0 ms.
+   - Artist rankings credit every artist of a joint credit ("A & B") only when each part also appears on its own in the data (`creditedArtists` in `trackKey.ts`), so band names like "Simon & Garfunkel" stay whole.
+   - Apple privacy export: `appleExport.ts` reads `Play History Daily Tracks.csv` (+ `Library Tracks.json` for albums); `Play Activity.csv` has no artist column and is skipped when Daily Tracks is present.
+4. **Demo vs. Live Reference Clock**:
    - Demo data uses fixed 2026 Replay dates; live data must anchor time-range filters (`30d`, `90d`, `1y`) to `Date.now()` (handled via `reportReferenceNow` in `MusicReportProvider.tsx`).
-4. **Vercel Build Warnings**:
+5. **Vercel Build Warnings**:
    - `npm warn Unknown env config "cache-dir"` and `esbuild` `allowScripts` warnings in Vercel build logs are benign npm/Vercel CLI notices and can be safely ignored.
-5. **Test Coverage**:
+6. **Test Coverage**:
    - All 12 test suites (`src/**/__tests__/*.test.ts`) run fast under Vitest (`npm test`). Keep unit tests updated whenever touching `transform.ts`, `history.ts`, `trackKey.ts`, `analytics.ts`, `parsers.ts`, `backup.ts`, `sessionCookie.ts`, or `i18n`.
 
 ---

@@ -32,9 +32,13 @@ import { getServiceTone, type ServiceId } from '@/design/palette';
 import type { MaterialShapeName } from '@/design/shapes';
 import { getServiceLabel, localizeDemoSourceMeta } from '@/lib/i18n/dictionaries';
 import { triggerHaptic } from '@/lib/haptics';
+import { countsAsPlay } from '@/lib/music/analytics';
+import { parseArchiveFiles } from '@/lib/music/appleExport';
 import { extractArchive, isArchiveFileName, type ArchiveIssue } from '@/lib/music/archive';
 import { generateSampleExport, parseMusicFile } from '@/lib/music/parsers';
 import type { ParseMusicResult } from '@/lib/music/types';
+
+const playsIn = (records: ParseMusicResult['records']) => records.filter(countsAsPlay).length;
 
 interface StagedImport {
   fileName: string;
@@ -115,7 +119,7 @@ export default function ImportPage() {
       youtube_music: 0,
       custom: 0,
     };
-    for (const r of records) map[r.source] = (map[r.source] ?? 0) + 1;
+    for (const r of records) if (countsAsPlay(r)) map[r.source] = (map[r.source] ?? 0) + 1;
     for (const a of aggregates) map[a.source] = (map[a.source] ?? 0) + a.plays;
     return map;
   }, [aggregates, records]);
@@ -137,10 +141,10 @@ export default function ImportPage() {
           const bytes = new Uint8Array(await file.arrayBuffer());
           const extracted = extractArchive(file.name, bytes);
           issues.push(...extracted.issues);
-          for (const entry of extracted.files) {
-            const result = parseMusicFile(entry.path, entry.text);
+          // Parsed together so Apple library files can lend album names to Daily Tracks.
+          for (const { path, result } of parseArchiveFiles(extracted.files, parseMusicFile)) {
             // Archives often hold unrelated JSON/CSV; only list files that yielded plays.
-            if (result.records.length > 0) parsed.push({ fileName: displayPath(entry.path), result });
+            if (result.records.length > 0) parsed.push({ fileName: displayPath(path), result });
           }
         } else {
           const content = await file.text();
@@ -152,7 +156,7 @@ export default function ImportPage() {
     }
 
     setStaged(parsed);
-    const totalValid = parsed.reduce((acc, p) => acc + p.result.records.length, 0);
+    const totalValid = parsed.reduce((acc, p) => acc + playsIn(p.result.records), 0);
     const issueText = issues
       .map((issue) => `${t.importPage.archiveIssues[issue.kind]} ${issue.name}`)
       .join(' · ');
@@ -184,14 +188,14 @@ export default function ImportPage() {
           fileName: item.fileName,
           source: item.result.source,
           detectedFormatLabel: item.result.detectedFormatLabel,
-          recordCount: item.result.records.length,
+          recordCount: playsIn(item.result.records),
           skippedRows: item.result.skippedRows,
         },
         mode === 'replace' && idx === 0 ? 'replace' : 'merge'
       );
     });
 
-    const totalAdded = valid.reduce((sum, s) => sum + s.result.records.length, 0);
+    const totalAdded = valid.reduce((sum, s) => sum + playsIn(s.result.records), 0);
     setStaged([]);
     setStatusMessage({
       kind: 'ok',
@@ -554,12 +558,17 @@ export default function ImportPage() {
                       ? ` · ${t.importPage.skippedRowsPrefix} ${item.result.skippedRows} ${t.importPage.skippedRowsSuffix}`
                       : ''}
                   </div>
+                  {item.result.warnings.map((w) => (
+                    <div key={w} role="note" className="mt-1 text-[12px]" style={{ color: 'var(--error)' }}>
+                      {t.importPage.parserWarnings[w] ?? w}
+                    </div>
+                  ))}
                 </div>
                 <span
                   className="tabular-nums rounded-full px-3 py-1 text-[12px] font-semibold"
                   style={{ background: 'var(--primaryContainer)', color: 'var(--onPrimaryContainer)' }}
                 >
-                  {item.result.records.length} {t.importPage.recordsCountSuffix}
+                  {playsIn(item.result.records).toLocaleString()} {t.importPage.recordsCountSuffix}
                 </span>
               </div>
             ))}

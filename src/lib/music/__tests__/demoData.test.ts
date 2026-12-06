@@ -36,7 +36,11 @@ describe('Apple Music Replay 2026 demo dataset', () => {
       artistName: a.name,
       minutes: a.totalMinutes,
     }));
-    expect(actualTop20).toEqual([...TOP_20_ARTISTS_2026]);
+    // Replay credits a duet to its first-listed artist only; the report credits every
+    // artist, so Westlife also gets "Diana Ross & Westlife" (48 plays, 150 min).
+    expect(actualTop20).toEqual(
+      TOP_20_ARTISTS_2026.map((a) => (a.artistName === 'Westlife' ? { ...a, minutes: a.minutes + 150 } : a))
+    );
   });
 
   it('matches all Top 100 Songs in exact rank order by both duration and plays', () => {

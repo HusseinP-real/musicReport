@@ -13,7 +13,15 @@ import type {
   WeekdayBucket,
 } from './types';
 import { isPlaceholderAlbum } from './artwork';
-import { normalizeAlbumKey, normalizeArtistKey, normalizeTrackKey } from './trackKey';
+import { creditedArtists, normalizeAlbumKey, normalizeArtistKey, normalizeTrackKey, soloArtistKeys } from './trackKey';
+
+/** A skip only counts as a play once this much of the track was heard (the usual 30-second stream rule). */
+export const MIN_SKIPPED_PLAY_MS = 30_000;
+
+/** Whether a record is a play, or only a skip attempt that never got going. */
+export function countsAsPlay(record: Pick<PlayRecord, 'skipped' | 'msPlayed'>): boolean {
+  return !record.skipped || record.msPlayed >= MIN_SKIPPED_PLAY_MS;
+}
 
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -172,6 +180,8 @@ interface EntityAccumulator {
   name: string;
   subtitle: string;
   playCount: number;
+  /** Plays plus skip attempts that were not plays. */
+  attempts: number;
   totalMs: number;
   skippedCount: number;
   firstPlayedAt: number;
@@ -181,9 +191,11 @@ interface EntityAccumulator {
 
 function finalizeRanked(map: Map<string, EntityAccumulator>, totalMs: number): RankedEntity[] {
   return Array.from(map.values())
+    .filter((item) => item.playCount > 0)
     .map((item) => {
       const playCount = item.playCount;
-      const completionRate = playCount > 0 ? Math.round(((playCount - item.skippedCount) / playCount) * 100) : 100;
+      const completionRate =
+        item.attempts > 0 ? Math.round(((item.attempts - item.skippedCount) / item.attempts) * 100) : 100;
       const sharePercent = totalMs > 0 ? Number(((item.totalMs / totalMs) * 100).toFixed(1)) : 0;
       return {
         key: item.key,
@@ -238,6 +250,7 @@ export function buildMusicReport(
 ): MusicReport {
   const records = filterRecords(allRecords, filter, now);
   const aggregates = filterAggregates(allAggregates, filter, now);
+  const soloArtists = soloArtistKeys([...records.filter(countsAsPlay), ...aggregates]);
 
   const hourlyDistribution: HourlyBucket[] = Array.from({ length: 24 }, (_, hour) => ({
     hour,
@@ -263,6 +276,7 @@ export function buildMusicReport(
   let totalMs = 0;
   let exactMs = 0;
   let skippedCount = 0;
+  let exactPlays = 0;
   let lateNightPlays = 0;
   let minTs = Infinity;
   let maxTs = -Infinity;
@@ -274,6 +288,7 @@ export function buildMusicReport(
     subtitle: string,
     displayKey: string,
     plays: number,
+    attempts: number,
     ms: number,
     skipped: number,
     first: number,
@@ -283,6 +298,7 @@ export function buildMusicReport(
     const existing = map.get(matchKey);
     if (existing) {
       existing.playCount += plays;
+      existing.attempts += attempts;
       existing.totalMs += ms;
       existing.skippedCount += skipped;
       if (first < existing.firstPlayedAt) existing.firstPlayedAt = first;
@@ -294,6 +310,7 @@ export function buildMusicReport(
         name,
         subtitle,
         playCount: plays,
+        attempts,
         totalMs: ms,
         skippedCount: skipped,
         firstPlayedAt: first,
@@ -308,17 +325,21 @@ export function buildMusicReport(
     artistName: string,
     albumName: string,
     plays: number,
+    attempts: number,
     ms: number,
     skipped: number,
     first: number,
     last: number,
     source: MusicSource
   ) => {
-    upsert(trackMap, normalizeTrackKey(trackName, artistName), trackName, artistName, `${trackName}::${artistName}`, plays, ms, skipped, first, last, source);
-    upsert(artistMap, normalizeArtistKey(artistName), artistName, '艺人', artistName, plays, ms, skipped, first, last, source);
+    upsert(trackMap, normalizeTrackKey(trackName, artistName), trackName, artistName, `${trackName}::${artistName}`, plays, attempts, ms, skipped, first, last, source);
+    // Joint credits count in full for each artist (so artist shares can sum past 100%).
+    for (const artist of creditedArtists(artistName, soloArtists)) {
+      upsert(artistMap, normalizeArtistKey(artist), artist, '艺人', artist, plays, attempts, ms, skipped, first, last, source);
+    }
     // Plays without a known album (e.g. YouTube Music) count for tracks/artists only.
     if (!isPlaceholderAlbum(albumName, artistName)) {
-      upsert(albumMap, normalizeAlbumKey(albumName, artistName), albumName, artistName, `${albumName}::${artistName}`, plays, ms, skipped, first, last, source);
+      upsert(albumMap, normalizeAlbumKey(albumName, artistName), albumName, artistName, `${albumName}::${artistName}`, plays, attempts, ms, skipped, first, last, source);
     }
 
     const srcEntry = sourceMap.get(source) ?? { playCount: 0, totalMs: 0 };
@@ -331,14 +352,22 @@ export function buildMusicReport(
     const monthEntry = monthMap.get(monthKey) ?? { playCount: 0, totalMs: 0, artists: new Set<string>() };
     monthEntry.playCount += plays;
     monthEntry.totalMs += ms;
-    monthEntry.artists.add(normalizeArtistKey(artistName));
+    if (plays > 0) monthEntry.artists.add(normalizeArtistKey(artistName));
     monthMap.set(monthKey, monthEntry);
   };
 
   for (const r of records) {
+    // Skip attempts (skipped before 30 s) feed skip / completion rates and any
+    // time actually heard, but are not plays.
+    const play = countsAsPlay(r) ? 1 : 0;
     totalMs += r.msPlayed;
     exactMs += r.msPlayed;
+    exactPlays += play;
     if (r.skipped) skippedCount++;
+    if (!play && r.msPlayed <= 0) {
+      addEntities(r.trackName, r.artistName, r.albumName, 0, 1, r.msPlayed, r.skipped ? 1 : 0, r.playedAt, r.playedAt, r.source);
+      continue;
+    }
     if (r.playedAt < minTs) minTs = r.playedAt;
     if (r.playedAt > maxTs) maxTs = r.playedAt;
 
@@ -347,22 +376,22 @@ export function buildMusicReport(
     const weekday = d.getDay();
     const mins = r.msPlayed / 60_000;
 
-    hourlyDistribution[hour].playCount++;
+    hourlyDistribution[hour].playCount += play;
     hourlyDistribution[hour].totalMinutes += mins;
 
-    weekdayDistribution[weekday].playCount++;
+    weekdayDistribution[weekday].playCount += play;
     weekdayDistribution[weekday].totalMinutes += mins;
 
-    if (hour >= 23 || hour < 4) lateNightPlays++;
+    if (play && (hour >= 23 || hour < 4)) lateNightPlays++;
 
     const dayKey = toDayKey(r.playedAt);
     const dayEntry = dayMap.get(dayKey) ?? { minutes: 0, plays: 0 };
     dayEntry.minutes += mins;
-    dayEntry.plays += 1;
+    dayEntry.plays += play;
     dayMap.set(dayKey, dayEntry);
 
-    addToMonth(toMonthKey(r.playedAt), 1, r.msPlayed, r.artistName);
-    addEntities(r.trackName, r.artistName, r.albumName, 1, r.msPlayed, r.skipped ? 1 : 0, r.playedAt, r.playedAt, r.source);
+    addToMonth(toMonthKey(r.playedAt), play, r.msPlayed, r.artistName);
+    addEntities(r.trackName, r.artistName, r.albumName, play, 1, r.msPlayed, r.skipped ? 1 : 0, r.playedAt, r.playedAt, r.source);
   }
 
   let approxPlays = 0;
@@ -376,7 +405,7 @@ export function buildMusicReport(
         addToMonth(monthKey, a.plays * fraction, a.msPlayed * fraction, a.artistName)
       );
     }
-    addEntities(a.trackName, a.artistName, a.albumName, a.plays, a.msPlayed, 0, a.from ?? a.to, a.to, a.source);
+    addEntities(a.trackName, a.artistName, a.albumName, a.plays, a.plays, a.msPlayed, 0, a.from ?? a.to, a.to, a.source);
   }
 
   for (const h of hourlyDistribution) h.totalMinutes = Math.round(h.totalMinutes);
@@ -406,7 +435,6 @@ export function buildMusicReport(
     }))
     .sort((a, b) => b.totalMinutes - a.totalMinutes);
 
-  const exactPlays = records.length;
   const totalPlays = exactPlays + approxPlays;
   const totalMinutes = Math.round(totalMs / 60_000);
   const totalHours = Number((totalMs / 3_600_000).toFixed(1));
@@ -414,9 +442,10 @@ export function buildMusicReport(
   const longestStreakDays = computeLongestStreak(new Set(dayMap.keys()));
   // Per-day averages only make sense over days we actually observed.
   const avgDailyMinutes = activeDays > 0 ? Math.round(exactMs / 60_000 / activeDays) : 0;
-  const skipRatePercent = exactPlays > 0 ? Math.round((skippedCount / exactPlays) * 100) : 0;
+  const skipRatePercent = records.length > 0 ? Math.round((skippedCount / records.length) * 100) : 0;
   const lateNightRatioPercent = exactPlays > 0 ? Math.round((lateNightPlays / exactPlays) * 100) : 0;
-  const discoveryRatePercent = totalPlays > 0 ? Math.round((trackMap.size / totalPlays) * 100) : 0;
+  const uniqueTracks = topTracks.length;
+  const discoveryRatePercent = totalPlays > 0 ? Math.round((uniqueTracks / totalPlays) * 100) : 0;
 
   let peakHour = 21;
   let peakMins = -1;
@@ -444,9 +473,9 @@ export function buildMusicReport(
     totalMs,
     totalMinutes,
     totalHours,
-    uniqueTracks: trackMap.size,
-    uniqueArtists: artistMap.size,
-    uniqueAlbums: albumMap.size,
+    uniqueTracks,
+    uniqueArtists: topArtists.length,
+    uniqueAlbums: topAlbums.length,
     activeDays,
     longestStreakDays,
     avgDailyMinutes,
@@ -492,7 +521,7 @@ export interface EntityDetail {
   sources: { source: MusicSource; label: string; plays: number; minutes: number }[];
 }
 
-function entityMatcher(kind: 'artist' | 'track' | 'album', entity: RankedEntity) {
+function entityMatcher(kind: 'artist' | 'track' | 'album', entity: RankedEntity, soloArtists: Set<string>) {
   const target =
     kind === 'artist'
       ? normalizeArtistKey(entity.name)
@@ -500,7 +529,9 @@ function entityMatcher(kind: 'artist' | 'track' | 'album', entity: RankedEntity)
         ? normalizeTrackKey(entity.name, entity.subtitle)
         : normalizeAlbumKey(entity.name, entity.subtitle);
   return (item: { trackName: string; artistName: string; albumName: string }) => {
-    if (kind === 'artist') return normalizeArtistKey(item.artistName) === target;
+    if (kind === 'artist') {
+      return creditedArtists(item.artistName, soloArtists).some((a) => normalizeArtistKey(a) === target);
+    }
     if (kind === 'track') return normalizeTrackKey(item.trackName, item.artistName) === target;
     return normalizeAlbumKey(item.albumName, item.artistName) === target;
   };
@@ -513,7 +544,7 @@ export function getEntityDetail(
   entity: RankedEntity,
   aggregates: PlayAggregate[] = []
 ): EntityDetail {
-  const matches = entityMatcher(kind, entity);
+  const matches = entityMatcher(kind, entity, soloArtistKeys([...records.filter(countsAsPlay), ...aggregates]));
   const subReport = buildMusicReport(records.filter(matches), undefined, Date.now(), aggregates.filter(matches));
   return {
     entity,

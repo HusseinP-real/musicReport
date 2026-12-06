@@ -59,3 +59,26 @@ export function normalizeTrackKey(trackName: string, artistName: string): string
 export function normalizeAlbumKey(albumName: string, artistName: string): string {
   return `${normalizeTitle(albumName)}::${primaryArtist(artistName)}`;
 }
+
+/** Normalized keys of every artist name that appears on its own (not as a joint credit string). */
+export function soloArtistKeys(items: Iterable<{ artistName: string }>): Set<string> {
+  const keys = new Set<string>();
+  for (const item of items) keys.add(normalizeArtistKey(item.artistName));
+  return keys;
+}
+
+/**
+ * Artists a play is credited to in the artist ranking. A joint credit such as
+ * "Charlie Puth & Jung Kook" is split only when every part also appears on its
+ * own in the data, so names like "Simon & Garfunkel" or "伍佰 & China Blue" stay whole.
+ */
+export function creditedArtists(artistName: string, soloKeys: Set<string>): string[] {
+  const parts = artistName
+    .normalize('NFKC')
+    .split(ARTIST_SEPARATORS)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return [artistName];
+  const unique = [...new Map(parts.map((p) => [normalizeArtistKey(p), p])).values()];
+  return parts.every((p) => soloKeys.has(normalizeArtistKey(p))) ? unique : [artistName];
+}

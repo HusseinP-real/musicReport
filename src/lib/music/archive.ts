@@ -9,6 +9,7 @@
  * when nothing is recognised do we fall back to every .json / .csv inside.
  */
 import { gunzipSync, unzipSync } from 'fflate';
+import { APPLE_DAILY_TRACKS_PATH, APPLE_LIBRARY_TRACKS_PATH, APPLE_PLAY_ACTIVITY_PATH } from './appleExport';
 
 export type ArchiveKind = 'zip' | 'gzip' | 'tar' | 'unsupported';
 
@@ -42,8 +43,11 @@ const UNSUPPORTED_EXT = /\.(rar|7z|xz|bz2|tbz2?|zst)$/i;
 const KNOWN_HISTORY_PATTERNS: RegExp[] = [
   // Spotify (account data + extended history), excluding video history.
   /streaming_?history(?!_video)[^/]*\.json$/i,
-  // Apple Music privacy export.
-  /play activity[^/]*\.csv$/i,
+  // Apple Music privacy export: Daily Tracks (has artists) is preferred over the
+  // much larger Play Activity log; Library Tracks supplies album names.
+  APPLE_DAILY_TRACKS_PATH,
+  APPLE_PLAY_ACTIVITY_PATH,
+  APPLE_LIBRARY_TRACKS_PATH,
   // Google Takeout watch history (YouTube Music), including localized names.
   /watch-history\.(json|html)$/i,
   /(观看记录|觀看記錄|再生履歴|시청 기록)\.(json|html)$/i,
@@ -208,7 +212,10 @@ function extractLevel(label: string, data: Uint8Array, depth: number, issues: Ar
   };
   const entries = archive.entries.filter((e) => !isJunkEntry(e.path));
   const nested = depth < MAX_NESTING ? entries.filter((e) => ARCHIVE_EXT.test(e.path)).filter(fits) : [];
-  const known = entries.filter((e) => isKnownHistoryPath(e.path)).filter(fits);
+  const knownAll = entries.filter((e) => isKnownHistoryPath(e.path));
+  // With Daily Tracks present, the ~250 MB Play Activity log is redundant: never inflate it.
+  const hasAppleDaily = knownAll.some((e) => APPLE_DAILY_TRACKS_PATH.test(e.path));
+  const known = knownAll.filter((e) => !(hasAppleDaily && APPLE_PLAY_ACTIVITY_PATH.test(e.path))).filter(fits);
 
   const readSafe = (paths: string[]) => {
     try {

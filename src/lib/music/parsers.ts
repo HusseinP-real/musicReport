@@ -4,6 +4,7 @@ import {
   parseYoutubeTakeoutHtml,
   parseYoutubeTakeoutJson,
 } from './youtubeMusic';
+import { looksLikeAppleDailyTracks, parseAppleDailyTracks } from './appleExport';
 import type { MusicSource, ParseMusicResult, PlayRecord } from './types';
 
 /**
@@ -314,8 +315,8 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
   }
 
   const headers = rows[0].map((h) => h.toLowerCase().trim());
-  const findCol = (candidates: string[]) =>
-    headers.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+  const findCol = (candidates: string[], exclude?: RegExp) =>
+    headers.findIndex((h) => !(exclude && exclude.test(h)) && candidates.some((c) => h === c || h.includes(c)));
 
   const isAppleMusic =
     headers.some((h) => h.includes('play duration milliseconds')) ||
@@ -333,8 +334,11 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
     '歌名',
     '歌曲',
   ]);
-  const artistCol = findCol(['artist name', 'artist', 'artists', 'singer', '歌手', '艺人']);
-  const albumCol = findCol(['album name', 'container description', 'album', '专辑']);
+  // "Container Artist Name" is the album/playlist owner, not the track's artist.
+  const artistCol = findCol(['artist name', 'artist', 'artists', 'singer', '歌手', '艺人'], /container/);
+  const albumCol = findCol(['album name', 'container description', 'album', '专辑'], /container (?!description)/);
+  // Apple Play Activity logs several events per play (start, end, lyrics); only PLAY_END carries the play.
+  const eventTypeCol = isAppleMusic ? headers.indexOf('event type') : -1;
   const timeCol = findCol([
     'event start timestamp',
     'event end timestamp',
@@ -371,6 +375,13 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
 
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
+    if (eventTypeCol >= 0) {
+      const eventType = (row[eventTypeCol] ?? '').toUpperCase();
+      if (eventType && eventType !== 'PLAY_END') {
+        skippedRows++;
+        continue;
+      }
+    }
     const rawTrack = trackCol >= 0 ? row[trackCol] : row[0];
     let trackName = normalizeText(rawTrack);
     let artistName = artistCol >= 0 ? normalizeText(row[artistCol], '未知艺人') : '未知艺人';
@@ -393,8 +404,9 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
       isAppleMusic ||
       durationHeader.includes('ms') ||
       durationHeader.includes('millisecond');
+    // Apple rows without a play duration are not plays (never invent a default there).
     const msPlayed =
-      durationCol >= 0 ? parseDurationMs(row[durationCol], 200_000, assumeMilliseconds) : 200_000;
+      durationCol >= 0 ? parseDurationMs(row[durationCol], isAppleMusic ? 0 : 200_000, assumeMilliseconds) : 200_000;
 
     if (isAppleMusic && msPlayed < 1000) {
       skippedRows++;
@@ -426,6 +438,11 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
     }
   }
 
+  const warnings: string[] = [];
+  if (isAppleMusic && artistCol < 0 && records.length > 0) {
+    warnings.push('apple_no_artist');
+  }
+
   return {
     source,
     detectedFormatLabel: isAppleMusic
@@ -435,7 +452,7 @@ function parseCsvRecords(content: string, fileName: string): ParseMusicResult {
         : '通用音乐历史 (CSV)',
     records,
     skippedRows,
-    warnings: [],
+    warnings,
   };
 }
 
@@ -481,6 +498,10 @@ export function parseMusicFile(fileName: string, content: string): ParseMusicRes
       warnings: ['无法识别的 HTML 文件。'],
     };
   }
+
+  const firstNewline = trimmed.indexOf('\n');
+  const headerLine = firstNewline >= 0 ? trimmed.slice(0, firstNewline) : trimmed;
+  if (looksLikeAppleDailyTracks(parseCsv(headerLine)[0] ?? [])) return parseAppleDailyTracks(trimmed);
 
   return parseCsvRecords(trimmed, fileName);
 }
