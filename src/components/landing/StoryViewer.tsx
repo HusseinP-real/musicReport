@@ -5,7 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Close } from 'yoin-symbols/react';
-import { YoinMotion } from '@/design/motion';
 import { triggerHaptic } from '@/lib/haptics';
 import { STORY_CARDS, type LandingCopy } from '@/lib/i18n/landingCopy';
 
@@ -138,7 +137,8 @@ export function StoryViewer({ index, onIndexChange, onClose, copy, ctaHref }: St
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  transition={YoinMotion.expressiveDefaultSpatial}
+                  // Quick swap so rapid story-style taps feel instant.
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
                   drag="x"
                   dragConstraints={{ left: 0, right: 0 }}
                   dragElastic={0.35}
@@ -169,7 +169,8 @@ export function StoryViewer({ index, onIndexChange, onClose, copy, ctaHref }: St
                     type="button"
                     tabIndex={-1}
                     aria-hidden
-                    onClick={() => go(index! + 1)}
+                    // Like a story: tapping past the last card closes the viewer.
+                    onClick={() => (index === total - 1 ? onClose() : go(index! + 1))}
                     className="absolute inset-y-0 right-0 w-[65%] md:hidden"
                   />
                 </motion.div>

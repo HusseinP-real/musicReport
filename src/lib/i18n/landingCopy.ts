@@ -62,6 +62,7 @@ export interface LandingCopy {
     hintStacked: string;
     hintSpread: string;
     hintTouch: string;
+    hintSpreadTouch: string;
     collapse: string;
     viewer: {
       caption: string;
@@ -122,10 +123,11 @@ export const LANDING_COPY: Record<Locale, LandingCopy> = {
       eyebrow: '真实报告示例',
       title: '翻一翻作者自己的 2026 年度报告',
       body: '下面 7 张卡片由 MusicReport 根据作者本人的 Apple Music 导出数据生成，用户名已隐藏。点开卡组，一张一张看。',
-      bodyTouch: '下面 7 张卡片由 MusicReport 根据作者本人的 Apple Music 导出数据生成，用户名已隐藏。轻点卡组，像看快拍一样翻页。',
+      bodyTouch: '下面 7 张卡片由 MusicReport 根据作者本人的 Apple Music 导出数据生成，用户名已隐藏。轻点卡组摊开，再点任意一张，像看快拍一样往下翻。',
       hintStacked: '点击卡组展开 · 共 7 张',
       hintSpread: '点任意一张放大查看',
-      hintTouch: '轻点卡组开始翻看 · 共 7 张',
+      hintTouch: '轻点卡组展开 · 共 7 张',
+      hintSpreadTouch: '点任意一张，像快拍一样往下翻',
       collapse: '收起',
       viewer: {
         caption: '作者本人的 2026 年度报告 · 用户名已隐藏',
@@ -222,10 +224,11 @@ export const LANDING_COPY: Record<Locale, LandingCopy> = {
       eyebrow: 'A real report',
       title: "Flip through the author's own 2026 report",
       body: "These 7 cards come from the author's own Apple Music export, with the username removed. Click the deck to fan it out, then open any card.",
-      bodyTouch: "These 7 cards come from the author's own Apple Music export, with the username removed. Tap the deck and flip through it like a story.",
+      bodyTouch: "These 7 cards come from the author's own Apple Music export, with the username removed. Tap the deck to spread it out, then open any card and flip through like a story.",
       hintStacked: 'Click the deck to fan out · 7 cards',
       hintSpread: 'Click any card to open it',
-      hintTouch: 'Tap the deck to start · 7 cards',
+      hintTouch: 'Tap the deck to spread it out · 7 cards',
+      hintSpreadTouch: 'Tap any card and flip through like a story',
       collapse: 'Stack',
       viewer: {
         caption: "The author's own 2026 report · username removed",
